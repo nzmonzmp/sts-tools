@@ -87,3 +87,9 @@ Discord: https://discord.gg/wEB5NVwZPX
 [*][b]Map room preview[/b]: grouped in categories, with an icon on every line.
 [*][b]Fixed[/b] enemy pictures shifted by one line in a boss preview with Pantograph or Bath Robes.
 [/list]
+
+[h2]Version 0.1.9[/h2]
+[list]
+[*][b]Path finder options[/b] (Mod tab, off by default): with the keyboard only, focus goes to the next room of the chosen path; follow the chosen path automatically after Proceed (in solo you travel at once, in multiplayer you vote at once). Not when you open the map just to look at it, nor when leaving an Ancient.
+[*][b]Bug reports[/b]: closing your desktop session (log out, shut down) with the game open is no longer reported as a crash.
+[/list]
