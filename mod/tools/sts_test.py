@@ -14,7 +14,7 @@ import time
 import uuid
 
 TEST_DIR = os.path.expanduser(
-    os.environ.get("STS_TEST_DIR", "~/snap/steam/common/.local/share/SlayTheSpire2/StsTools/test"))
+    os.environ.get("STS_TEST_DIR", "~/.local/share/SlayTheSpire2/StsTools/test"))
 
 
 def main() -> int:

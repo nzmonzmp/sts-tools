@@ -201,7 +201,7 @@ Deux options (onglet Mod, section Path finder, décochées par défaut), seuleme
 ouverts, onglet affiché) : en clavier seul, focus sur la prochaine salle du chemin choisi (quand les chemins changent,
 si le focus est sur la carte, et chaque fois que le jeu remet son focus par défaut) ; chemin suivi tout seul : seulement
 quand la carte s'ouvre par Continuer (pas en l'ouvrant pour la regarder, même chez un marchand où le départ est permis
-dès l'entrée), vote pour la prochaine salle du chemin choisi comme un clic, une fois par salle ;
+dès l'entrée, ni en sortant d'un Ancien), vote pour la prochaine salle du chemin choisi comme un clic, une fois par salle ;
 en solo, le choix est sauté (départ aussitôt), à plusieurs le vote est immédiat (pas si le joueur a déjà voté, s'il
 dessine, ni avant le tutoriel de la carte).
 
@@ -249,7 +249,7 @@ couleur par page (GUI or, Combat rouge, Map aqua, Stats bleu, Settings orange), 
 
 - Journal de session (`user://StsTools/reports/session` : contexte, log du jeu, actions du mod, exceptions, trace de
   l'aperçu en cours, rapport de gel après 10 s sans image). Archivé au lancement suivant si le jeu a planté (pas après
-  une fermeture normale ou un SIGTERM, sauf gel), et proposé à l'envoi au menu principal (Send, Always send, Don't send,
+  une fermeture normale, un SIGTERM ou une fin de session graphique (déconnexion, arrêt de l'ordinateur), sauf gel), et proposé à l'envoi au menu principal (Send, Always send, Don't send,
   Never ask).
 - Bouton « Report a bug » (menu principal, menu pause) : description, nom, journal, log et partie en cours joints.
 - Anti-spam (`ReportLimits`, `sent.json`) : 5 rapports de bug par heure, 60 s entre deux, pas deux fois la même

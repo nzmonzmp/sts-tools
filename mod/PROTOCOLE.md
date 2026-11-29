@@ -54,9 +54,9 @@ if ps -eo args | grep -q "[A]ppId=2868840" || pgrep -x SlayTheSpire2 >/dev/null;
   sleep 3; (setsid steam steam://rungameid/2868840 >/dev/null 2>&1 &); for i in $(seq 40); do pgrep -x SlayTheSpire2 >/dev/null && break; sleep 1; done; pgrep -x SlayTheSpire2 >/dev/null && echo LAUNCHED || echo "NOT LAUNCHED"; fi
 ```
 
-Si le jeu a dû être tué avec `-9`, supprimer `~/snap/steam/common/.local/share/SlayTheSpire2/StsTools/reports/session/running`
+Si le jeu a dû être tué avec `-9`, supprimer `~/.local/share/SlayTheSpire2/StsTools/reports/session/running`
 avant de relancer, sinon un faux rapport de plantage est archivé. Le jeu est prêt quand le log
-(`~/snap/steam/common/.local/share/SlayTheSpire2/logs/godot.log`) contient « Time to main menu: ».
+(`~/.local/share/SlayTheSpire2/logs/godot.log`) contient « Time to main menu: ».
 
 ## Pont de test
 
@@ -107,7 +107,7 @@ Pièges :
 Avant et après chaque test qui pilote le jeu :
 
 ```sh
-D=~/snap/steam/common/.local/share/SlayTheSpire2
+D=~/.local/share/SlayTheSpire2
 find $D \( -name "*.save" -o -name "*.run" \) -not -path "*/sentry/*" | xargs -d '\n' md5sum > avant.md5
 # … test …
 md5sum -c --quiet avant.md5 && echo "sauvegardes inchangées"

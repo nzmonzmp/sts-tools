@@ -519,6 +519,9 @@ public static class BugReport
             Interlocked.Exchange(ref _lastFrame, Stopwatch.GetTimestamp());
             FreezeTrace.Frame();
         };
+        // Fin normale de la boucle du jeu sans NGame.Quit ni signal : session graphique fermée (déconnexion, arrêt de
+        // l'ordinateur), fenêtre fermée par le gestionnaire de fenêtres. Godot retire alors l'arbre avant de quitter.
+        tree.Root.TreeExiting += () => ClosedWithoutCrash("game loop ended");
         var thread = new Thread(Watch) { IsBackground = true, Name = "StsTools frame watchdog" };
         thread.Start();
     }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: startup_loop.sh N [dossier]  — lance le jeu N fois via Steam, s'arrête au premier gel (jeu laissé figé pour l'examiner)
-D=~/snap/steam/common/.local/share/SlayTheSpire2
+D=~/.local/share/SlayTheSpire2
 OUT=${2:-./startup-freeze}   # dossier où copier le log et les threads du jeu figé
 mkdir -p $OUT
 close() {

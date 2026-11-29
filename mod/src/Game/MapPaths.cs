@@ -244,14 +244,23 @@ public static class MapPaths
     /// <summary>
     /// Le joueur a appuyé sur Continuer (Proceed), et la carte ouverte par là n'a pas été fermée : seulement alors le
     /// chemin est suivi ; pas quand il ouvre la carte pour la regarder (barre du haut), même si le départ est permis
-    /// (chez un marchand, dès l'entrée).
+    /// (chez un marchand, dès l'entrée). Ni en sortant d'un Ancien (Neow, début d'acte) : le joueur choisit sa
+    /// première salle.
     /// </summary>
     private static bool _proceeded;
 
     [HarmonyPatch(typeof(RunManager), nameof(RunManager.Proceed))]
     public static class ProceedPatch
     {
-        public static void Prefix() => _proceeded = true;
+        public static void Prefix()
+        {
+            var state = CardRunStats.LocalPlayer?.RunState;
+            _proceeded = !(state?.CurrentMapPoint?.PointType == MapPointType.Ancient
+                           || state?.CurrentRoom is MegaCrit.Sts2.Core.Rooms.EventRoom
+                           {
+                               CanonicalEvent: MegaCrit.Sts2.Core.Models.AncientEventModel
+                           });
+        }
     }
 
     /// <summary>Chemins et chemin choisi pour lesquels le focus a été placé : une fois par changement.</summary>
