@@ -164,6 +164,9 @@ l'overlay, 0 sur 20 sans.
   3. Décrire les ajouts de la version dans `workshop/description.txt` : section `[h2]Version x.y.z[/h2]` tout en bas
      (après le lien Discord), liste BBCode `[list][*]…[/list]`, écrite pour les joueurs à partir des commits depuis la
      dernière publication (`git log` depuis le commit « Workshop x.y.z » précédent) et du CHANGELOG.
+     La description entière doit rester sous 8000 caractères (limite de Steam ; au-delà, `SubmitItemUpdate :
+     k_EResultInvalidParam`) : retirer alors la section de version la plus ancienne (ses notes restent dans
+     l'historique des versions de Steam).
   4. `workshop/publish.sh public "note"` (build Release normale dans `dist/StsTools`, puis mise à jour de l'item
      `workshop/item_id.txt` par SteamUGC ; Steam doit être lancé). La note résume la version (notes de version Steam).
      Les images de `workshop/screenshots` (ordre des noms, JPEG 1920×1080) remplacent la galerie de l'item à chaque
