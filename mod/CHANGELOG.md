@@ -205,6 +205,41 @@ dès l'entrée, ni en sortant d'un Ancien), vote pour la prochaine salle du chem
 en solo, le choix est sauté (départ aussitôt), à plusieurs le vote est immédiat (pas si le joueur a déjà voté, s'il
 dessine, ni avant le tutoriel de la carte).
 
+Chemin tracé à la main : bouton « Pick rooms », puis clic gauche sur les salles de la carte (pris avant le jeu : ni
+vote ni déplacement tant que le mode est actif et l'onglet affiché). Une salle atteignable depuis la dernière choisie
+est ajoutée ; plus loin, elle est reliée par l'un des meilleurs chemins s'il y passe (sinon le premier trouvé, sauts
+libres compris) ; sinon reliée à une salle choisie plus tôt. Clic sur une salle choisie : retirée avec celles d'après ;
+sur la salle actuelle (ou « Clear ») : tout est retiré. Les salles choisies commencent tous les chemins, la recherche
+complète la suite (elles comptent comme faites pour le classement) ; jusqu'au boss, le chemin est affiché tel quel.
+Trait crème par-dessus ; « Draw » les dessine aussi. Gardées pour la carte en cours, retirées une fois atteintes.
+En mode Pick, le clic droit maintenu sur la carte trace un trait du mod (doré, visible pendant le tracé, pas l'encre
+du jeu : le crayon du jeu est coupé au clic droit tant que le mode est actif, les autres joueurs ne voient rien) ; au
+relâchement, les salles à moins d'un demi-écart entre rangées disent de quelle rangée à quelle rangée il va ; sur ces
+rangées, le chemin possible le plus proche du trait (somme des distances, un saut libre coûte un demi-écart) devient les
+salles choisies, et le trait disparaît. Celles d'avant ces rangées sont gardées (le trait prolonge ou remplace la
+suite), sauf si le trait suit mieux la carte en partant de plus bas (salle qu'elles ne permettent pas d'atteindre) ;
+l'écart comblé de préférence par l'un des meilleurs chemins. Simple clic droit sur une salle : comme un clic gauche.
+Hors du mode Pick, le clic droit reste le crayon du jeu, jamais lu.
+Case « Pick rooms » aussi sur l'écran de la carte, à droite des outils de dessin du jeu (apparaît et disparaît avec
+eux, carte ouverte, GUI ouvert ou non) : la même que celle de l'onglet ; cochée, elle ouvre le GUI déplié sur l'onglet
+Path finder ; atténuée quand le mode est actif mais l'onglet pas affiché (les clics vont alors au jeu).
+
+### Fast mode (combats, Save and Quit et Continue sans animations qui les rallongent)
+
+Option « Fast mode » (onglet Mod des options du jeu, section Combat, décochée par défaut), sans rapport avec le GUI :
+pendant un combat, la vitesse du jeu passe au mode Instant prévu par le jeu (sa commande de console « instant ») : plus
+d'attente après les attaques, effets, intentions et tours des ennemis, cartes qui changent de pile presque
+instantanées, pas d'attente des morts. Le réglage du joueur (Normal ou Fast) revient à la fin du combat ; c'est
+toujours lui qui est écrit dans les préférences et montré par la case Fast mode des options du jeu, même ouvertes en
+combat (changé en combat, il est gardé). Restent celles du réglage du joueur, car rien ne les attend : apparition des
+barres de vie et du Block, effet de disparition des monstres morts. Ce que le combat attend encore, les déplacements de cartes
+(pioche, défausse, carte jouée, épuisée, pouvoir, cartes de fin de tour comme Burn), va 10 fois plus vite : tweens
+attendus avec la salle de combat pour propriétaire (les effets visuels attendent les leurs, avec eux-mêmes pour
+propriétaire, et ne changent pas). Reste à la vitesse du jeu : l'effet de transformation d'une carte (rare en combat).
+Aussi pendant « Save and Quit » (menu pause) et « Continue » (menu principal), du clic jusqu'au fondu d'entrée qui les
+termine (menu principal, partie chargée ; secours : 20 s) : plus de fondu de sortie (0,8 s attendues) ni d'entrée
+(menu : 2 s, partie : 0,8 s attendues), entrée dans la salle sans animation.
+
 ### Écran Stats (menu principal)
 
 Bouton « Stats » sous Compendium : historique des parties (taux de victoire, cartes, reliques, défaites, rencontres avec

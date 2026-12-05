@@ -33,6 +33,7 @@ public static class ModOptions
     public static bool RoomPreview => Current.RoomPreview;
     public static bool MapPathFocus => Current.MapPathFocus;
     public static bool MapPathAutoTravel => Current.MapPathAutoTravel;
+    public static bool FastCombat => Current.FastCombat;
     public static string? OpenTab => Current.OpenTab;
     public static string? TabOnCombatStart => Current.TabOnCombatStart;
     public static string? TabOnCombatEnd => Current.TabOnCombatEnd;

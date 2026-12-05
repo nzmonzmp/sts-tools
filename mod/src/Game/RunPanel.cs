@@ -159,11 +159,25 @@ public sealed class RunPanel
         panel.SetCollapsed(panel._body.Visible);
     }
 
+    /// <summary>Ouvre le panneau déplié sur l'onglet de ce titre, s'il est proposé (case Pick rooms de la carte).</summary>
+    internal static void ShowTab(string title)
+    {
+        if (_current is not { } panel || !GodotObject.IsInstanceValid(panel._panel))
+            return;
+        if (!panel._panel.Visible)
+            panel.SetOpen(true);
+        panel.SetCollapsed(false);
+        SelectTabByTitle(title);
+    }
+
     /// <summary>Le panneau ouvert (pont de test, place de l'aperçu des salles) ; null s'il est fermé.</summary>
     internal static Control? OpenPanel => IsOpen ? _current!._panel : null;
 
     /// <summary>Le panneau de stats est ouvert (les infobulles des reliques n'affichent leurs stats qu'à ce moment).</summary>
     public static bool IsOpen => _current != null && GodotObject.IsInstanceValid(_current._panel) && _current._panel.Visible;
+
+    /// <summary>Titre de l'onglet affiché, GUI ouvert et déplié ; null sinon.</summary>
+    internal static string? ShownTab => IsOpen && _current!._body?.Visible != false ? _current._tabs[_current._tab].Title : null;
 
     public static void Close()
     {

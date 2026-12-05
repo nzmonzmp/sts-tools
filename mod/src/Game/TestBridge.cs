@@ -34,6 +34,7 @@ public static class TestBridge
           tree [text]               visible clickable controls (type, text, center), filtered by text
           click <text>              click the visible clickable control with this text (exact, else contains)
           clickat <x> <y>           left click at a position;  rclick <x> <y>: right click
+          rdrag <x> <y> [<x> <y>...] [hold]  hold right click through these points (hold: keep it held; rup releases)
           move <x> <y>              move the mouse (hover)
           scroll <x> <y> <up|down> [n]
           key <name> [n]            press a key (Godot names: Escape, Enter, M, F7, Ctrl+Z...), n times
@@ -170,6 +171,37 @@ public static class TestBridge
             case "rclick":
                 await Click(Pos(args), MouseButton.Right);
                 return $"right clicked at {Fmt(Pos(args))}";
+            case "rdrag":
+            {
+                // Trait au clic droit maintenu (crayon de la carte), point par point ; « hold » : bouton gardé enfoncé
+                bool hold = args.LastOrDefault()?.Equals("hold", StringComparison.OrdinalIgnoreCase) == true;
+                var coords = hold ? args[..^1] : args;
+                var points = Enumerable.Range(0, coords.Length / 2).Select(i => Pos(coords[(2 * i)..])).ToList();
+                if (points.Count < 1)
+                    throw new ArgumentException("rdrag x1 y1 [x2 y2 ...]");
+                await Move(points[0]);
+                Send(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = points[0], ButtonMask = MouseButtonMask.Right });
+                await Frames(2);
+                var last = points[0];
+                foreach (var to in points.Skip(1))
+                    for (int i = 1; i <= 6; i++)
+                    {
+                        var at = last.Lerp(to, i / 6f);
+                        Send(new InputEventMouseMotion { Position = at, Relative = (to - last) / 6f, ButtonMask = MouseButtonMask.Right });
+                        await Frames();
+                        if (i == 6)
+                            last = to;
+                    }
+                if (hold)
+                    return $"right dragged through {points.Count} points, still held (rup releases)";
+                Send(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = false, Position = last });
+                await Frames(3);
+                return $"right dragged through {points.Count} points";
+            }
+            case "rup":
+                Send(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = false, Position = _mouse });
+                await Frames(3);
+                return "right button released";
             case "move":
                 await Move(Pos(args));
                 return $"mouse at {Fmt(Pos(args))}";

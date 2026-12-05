@@ -258,6 +258,7 @@ public static class ModGuide
                 (Question, $"Hover a room: its enemies, rewards and {Gold("?")} odds."),
                 (MapIcon, $"{Gold("Path finder")}: rank the room types, say how many and where. The best paths are drawn."),
                 (Sparkle, $"{Gold("Draw")}: trace them with the game's pen."),
+                (MapIcon, $"{Gold("Pick rooms")}: click rooms or draw with right click, the rest is completed."),
             ]),
             new("Stats", "res://images/atlases/stats_screen_atlas.sprites/stats_achievements.tres|res://images/atlases/stats_screen_atlas.sprites/stats_cards.tres", "Stats screen", StsColors.blue, [
                 (Trophy, $"{stats}, or {Gold("Stats")} in the main and pause menus."),

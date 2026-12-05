@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
@@ -22,6 +23,8 @@ namespace StsTools.Game;
 /// telle qu'elle est affichée : rien n'est lu de la graine. Ne touche à rien dans la partie, sauf avec les options du
 /// mod (décochées par défaut) : en clavier seul, focus sur la prochaine salle du chemin (<see cref="ModOptions.MapPathFocus"/>) ;
 /// chemin suivi tout seul, par le vote du joueur comme un clic (<see cref="ModOptions.MapPathAutoTravel"/>).
+/// Le joueur peut aussi choisir lui-même des salles (<see cref="Picking"/> : clic sur la carte) : elles commencent le
+/// chemin, et la recherche complète la suite depuis la dernière.
 /// </summary>
 public static class MapPaths
 {
@@ -189,6 +192,8 @@ public static class MapPaths
                     _proceeded = false;
                 RunPanel.TabsChanged();
             }
+            if (screen != null && GodotObject.IsInstanceValid(screen))
+                UpdateMapToggle(screen, mapOpen);
             // Onglet Path finder caché dans les options du mod : ni recherche ni chemins tracés
             _running = mapOpen && RunPanel.IsOpen && !_failed && !ModOptions.IsTabHidden("Path finder");
             if (!_running)
@@ -199,8 +204,9 @@ public static class MapPaths
             var state = CardRunStats.LocalPlayer!.RunState;
             var lines = EnsureLines(screen!);
             // Caché quand le GUI ou la carte était fermé : de nouveau visible sans rien recalculer
-            lines.Visible = Best.Count > 0;
-            string searchKey = $"{state.Map.GetHashCode()}|{state.CurrentActIndex}|{state.VisitedMapCoords.Count}|{state.CurrentMapPoint?.coord}|{string.Join(",", Order.Select(t => $"{t}{RuleOf(t)}{PlacementOf(t)}"))}|{FreeMovesNow(state)}";
+            lines.Visible = Best.Count > 0 || PickedPath.Count > 0;
+            SyncPicked(state);
+            string searchKey = $"{state.Map.GetHashCode()}|{state.CurrentActIndex}|{state.VisitedMapCoords.Count}|{state.CurrentMapPoint?.coord}|{string.Join(",", Order.Select(t => $"{t}{RuleOf(t)}{PlacementOf(t)}"))}|{FreeMovesNow(state)}|{string.Join(" ", _picked)}";
             if (searchKey != _key)
             {
                 _key = searchKey;
@@ -231,6 +237,7 @@ public static class MapPaths
 
     private static void Hide()
     {
+        CancelStroke();
         if (NMapScreen.Instance is { } screen && GodotObject.IsInstanceValid(screen)
             && screen.GetNodeOrNull<Control>("TheMap/Paths")?.GetNodeOrNull<Node2D>(LinesName) is { } lines)
             lines.Visible = false;
@@ -413,7 +420,7 @@ public static class MapPaths
     /// </summary>
     internal static void DrawForTeam()
     {
-        if (NMapScreen.Instance is not { } screen || !GodotObject.IsInstanceValid(screen) || Best.Count == 0)
+        if (NMapScreen.Instance is not { } screen || !GodotObject.IsInstanceValid(screen) || Best.Count == 0 && PickedPath.Count == 0)
             return;
         var drawings = screen.Drawings;
         // Le joueur est en train de dessiner lui-même : on ne coupe pas son trait
@@ -424,7 +431,7 @@ public static class MapPaths
             .GroupBy(n => n.Point.coord).ToDictionary(g => g.Key, g => g.First());
         // Coordonnées des salles (conteneur des salles) vers celles du calque de dessin
         var toDrawings = drawings.GetGlobalTransform().AffineInverse() * pointsNode.GetGlobalTransform();
-        var shown = ShowAll ? Best : [Best[Math.Clamp(Index, 0, Best.Count - 1)]];
+        IReadOnlyList<List<MapPoint>> shown = Best.Count == 0 ? [PickedPath.ToList()] : ShowAll ? Best : [Best[Math.Clamp(Index, 0, Best.Count - 1)]];
         int lines = 0;
         foreach (var path in shown)
         {
@@ -464,6 +471,418 @@ public static class MapPaths
         if (Best.Count == 0)
             return;
         Index = (Index + delta + Best.Count) % Best.Count;
+    }
+
+    // ---- Salles choisies par le joueur ----
+
+    /// <summary>
+    /// Salles choisies à la main, à la suite de la salle actuelle (chacune atteignable depuis la précédente) : début
+    /// imposé de tous les chemins. Gardées pour cette carte seulement ; celles déjà atteintes en sont retirées.
+    /// </summary>
+    private static List<MapCoord> _picked = [];
+
+    /// <summary>Carte et acte des salles choisies.</summary>
+    private static string? _pickedMap;
+
+    /// <summary>Salles choisies valides, calculées par la dernière recherche.</summary>
+    internal static IReadOnlyList<MapPoint> PickedPath { get; private set; } = [];
+
+    /// <summary>Un clic sur une salle de la carte la choisit (ou la retire) au lieu d'y aller.</summary>
+    internal static bool Picking { get; private set; }
+
+    internal static void SetPicking(bool on)
+    {
+        Picking = on;
+        if (!on)
+            CancelStroke();
+        BugReport.Note($"Path finder: picking {(on ? "on" : "off")}");
+        Changed?.Invoke();
+    }
+
+    internal static void ClearPicked()
+    {
+        _picked = [];
+        BugReport.Note("Path finder: picked rooms cleared");
+    }
+
+    /// <summary>Nouvelle carte : rien de choisi ; salle choisie atteinte : elle et celles d'avant sont retirées.</summary>
+    private static void SyncPicked(IRunState state)
+    {
+        string map = $"{state.Map.GetHashCode()}|{state.CurrentActIndex}";
+        if (map != _pickedMap)
+        {
+            _pickedMap = map;
+            _picked = [];
+            return;
+        }
+        if (state.CurrentMapPoint is { } current && _picked.IndexOf(current.coord) is >= 0 and var reached)
+            _picked = _picked.Skip(reached + 1).ToList();
+    }
+
+    /// <summary>Salles où l'on peut aller depuis <paramref name="from"/> (null : début de l'acte, la salle de départ).</summary>
+    private static IEnumerable<(MapPoint Point, int Jumps)> Next(MapPoint? from, int jumps) =>
+        from == null ? [(_map.StartingMapPoint, jumps)] : Moves(from, jumps);
+
+    /// <summary>Salles choisies valides, depuis la salle actuelle : on s'arrête à la première qu'on ne peut pas atteindre.</summary>
+    private static List<MapPoint> Walk(MapPoint? from, int jumps, IEnumerable<MapCoord> coords, out int left)
+    {
+        var rooms = new List<MapPoint>();
+        left = jumps;
+        foreach (var coord in coords)
+        {
+            var move = Next(from, left).FirstOrDefault(m => m.Point.coord == coord);
+            if (move.Point == null)
+                break;
+            rooms.Add(move.Point);
+            from = move.Point;
+            left = move.Jumps;
+        }
+        return rooms;
+    }
+
+    /// <summary>
+    /// Clic sur une salle pendant le choix : une salle choisie est retirée, avec celles d'après ; la salle actuelle
+    /// retire tout ; une autre est ajoutée, reliée à la dernière salle choisie (par l'un des meilleurs chemins s'il y
+    /// passe, sinon le premier chemin trouvé), ou à défaut à la plus récente d'où on peut l'atteindre.
+    /// </summary>
+    private static void Pick(MapPoint point)
+    {
+        if (CardRunStats.LocalPlayer?.RunState is not { } state)
+            return;
+        var prefix = PickedPath.ToList();
+        if (state.CurrentMapPoint?.coord == point.coord)
+        {
+            _picked = [];
+            return;
+        }
+        int at = prefix.FindIndex(p => p.coord == point.coord);
+        if (at >= 0)
+        {
+            _picked = prefix.Take(at).Select(p => p.coord).ToList();
+            BugReport.Note($"Path finder: unpicked {point.coord}");
+            return;
+        }
+        _map = state.Map;
+        int? free = FreeMovesNow(state);
+        _unlimited = free == -1;
+        int jumps = free switch { null => 0, -1 => 1, var n => n.Value };
+        for (int k = prefix.Count; k >= 0; k--)
+        {
+            var start = prefix.Take(k).ToList();
+            Walk(state.CurrentMapPoint, jumps, start.Select(p => p.coord), out int left);
+            var from = k > 0 ? start[^1] : state.CurrentMapPoint;
+            var link = k == prefix.Count ? Best.Select(path => path.FindIndex(p => p.coord == point.coord) is >= 0 and var i
+                    ? path.Skip(k).Take(i + 1 - k).ToList() : null).FirstOrDefault(l => l is { Count: > 0 }) : null;
+            link ??= Link(from, left, point, []);
+            if (link == null)
+                continue;
+            _picked = [.. start.Select(p => p.coord), .. link.Select(p => p.coord)];
+            BugReport.Note($"Path finder: picked {point.coord} ({_picked.Count} rooms)");
+            return;
+        }
+    }
+
+    /// <summary>Un chemin de <paramref name="from"/> (exclue) à <paramref name="target"/> (comprise) ; null s'il n'y en a pas.</summary>
+    private static List<MapPoint>? Link(MapPoint? from, int jumps, MapPoint target, HashSet<(MapPoint, int)> dead)
+    {
+        foreach (var (next, left) in Next(from, jumps))
+        {
+            if (next.coord == target.coord)
+                return [next];
+            if (next.coord.row >= target.coord.row || dead.Contains((next, left)))
+                continue;
+            if (Link(next, left, target, dead) is { } rest)
+                return [next, .. rest];
+            dead.Add((next, left));
+        }
+        return null;
+    }
+
+    /// <summary>Choix au clic possible : carte ouverte, onglet Path finder affiché, ni dessin ni voyage en cours.</summary>
+    private static bool CanPick => Picking && _mapOpen && !_failed && RunPanel.ShownTab == "Path finder"
+                                   && NMapScreen.Instance is { } screen && GodotObject.IsInstanceValid(screen)
+                                   && !screen.IsTraveling && screen.Drawings.GetLocalDrawingMode() == DrawingMode.None;
+
+    /// <summary>
+    /// Pendant le choix, pris avant le jeu : le clic gauche sur une salle (ni vote ni déplacement, ni défilement de la
+    /// carte) et le clic droit maintenu sur la carte, trait du mod au lieu du crayon du jeu (<see cref="FromStroke"/>).
+    /// </summary>
+    [HarmonyPatch(typeof(NGame), nameof(NGame._Input))]
+    public static class PickPatch
+    {
+        public static void Postfix(NGame __instance, InputEvent inputEvent)
+        {
+            try
+            {
+                var viewport = __instance.GetViewport();
+                switch (inputEvent)
+                {
+                    case InputEventMouseMotion motion when _strokeLine != null:
+                        AddStrokePoint(motion);
+                        return;
+                    case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } when _strokeLine != null:
+                        EndStroke();
+                        viewport?.SetInputAsHandled();
+                        return;
+                    case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } right
+                        when CanPick && viewport != null && OverMap(viewport):
+                        BeginStroke(right);
+                        viewport.SetInputAsHandled();
+                        return;
+                }
+                if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse || !CanPick
+                    || MapRoomPreview.Hovered is not { Point: { } point })
+                    return;
+                if (mouse.Pressed)
+                    Pick(point);
+                viewport?.SetInputAsHandled();
+            }
+            catch (Exception e)
+            {
+                Log.Warn($"[{ModEntry.Id}] path finder pick: {e}");
+            }
+        }
+    }
+
+    // ---- Chemin dessiné au clic droit (mode Pick rooms) ----
+
+    private const string StrokeName = "StsToolsPickStroke";
+
+    private const string ToggleName = "StsToolsPickRooms";
+
+    private const string FontPath = "res://themes/kreon_bold_glyph_space_two.tres";
+
+    /// <summary>
+    /// Case « Pick rooms » sur l'écran de la carte, à droite des outils de dessin du jeu (apparaît et disparaît avec
+    /// eux) : la même que celle de l'onglet ; cochée, elle ouvre le GUI sur l'onglet Path finder, où le choix agit.
+    /// Atténuée quand le choix est actif mais que l'onglet n'est pas affiché (clics rendus au jeu).
+    /// </summary>
+    private static void UpdateMapToggle(NMapScreen screen, bool mapOpen)
+    {
+        if (screen.GetNodeOrNull<Control>("DrawingTools") is not { } tools)
+            return;
+        if (tools.GetNodeOrNull<PanelContainer>(ToggleName) is not { } holder)
+            holder = CreateToggle(tools);
+        bool show = mapOpen && !ModOptions.IsTabHidden("Path finder");
+        holder.Visible = show;
+        if (!show)
+            return;
+        if (holder.GetChild(0) is CheckBox check && check.ButtonPressed != Picking)
+            check.SetPressedNoSignal(Picking);
+        holder.Modulate = Picking && RunPanel.ShownTab != "Path finder" ? new Color(1, 1, 1, 0.55f) : Colors.White;
+        if (tools.GetNodeOrNull<Control>("HBoxContainer") is { } buttons)
+            holder.Position = new Vector2(buttons.Position.X + buttons.Size.X + 16,
+                buttons.Position.Y + (buttons.Size.Y - holder.Size.Y) / 2);
+    }
+
+    private static PanelContainer CreateToggle(Control tools)
+    {
+        var holder = new PanelContainer { Name = ToggleName, MouseFilter = Control.MouseFilterEnum.Stop };
+        holder.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.04f, 0.05f, 0.08f, 0.85f),
+            BorderColor = new Color(StsColors.gold, 0.5f),
+            BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+            ContentMarginLeft = 10, ContentMarginRight = 12, ContentMarginTop = 4, ContentMarginBottom = 4,
+        });
+        var check = new CheckBox
+        {
+            Text = "Pick rooms",
+            ButtonPressed = Picking,
+            TooltipText = "Click rooms or hold right click to draw your own path; the rest is completed (Path finder tab).\n"
+                          + "Clicking rooms doesn't travel while this is on.",
+        };
+        if (ResourceLoader.Exists(FontPath) && ResourceLoader.Load<Font>(FontPath) is { } font)
+            check.AddThemeFontOverride("font", font);
+        // Pas de cadre blanc de Godot au clic (focus) : la case ne prend pas le focus, cadre vide au cas où
+        check.FocusMode = Control.FocusModeEnum.None;
+        foreach (var state in new[] { "focus", "normal", "hover", "pressed", "hover_pressed", "disabled" })
+            check.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        check.AddThemeFontSizeOverride("font_size", 22);
+        check.AddThemeColorOverride("font_color", StsColors.cream);
+        check.AddThemeColorOverride("font_pressed_color", StsColors.gold);
+        check.AddThemeColorOverride("font_hover_color", StsColors.gold);
+        check.AddThemeColorOverride("font_hover_pressed_color", StsColors.gold);
+        check.Toggled += on =>
+        {
+            SetPicking(on);
+            if (on)
+                RunPanel.ShowTab("Path finder");
+        };
+        holder.AddChild(check);
+        tools.AddChild(holder);
+        return holder;
+    }
+
+    /// <summary>Trait en cours, visible sur la carte (coordonnées des salles) ; null hors d'un trait.</summary>
+    private static Line2D? _strokeLine;
+
+    /// <summary>Souris sur la carte elle-même ou une salle : pas sur le GUI, ni sur les outils de dessin du jeu.</summary>
+    private static bool OverMap(Viewport viewport)
+    {
+        if (NMapScreen.Instance is not { } screen || viewport.GuiGetHoveredControl() is not { } hovered)
+            return false;
+        if (hovered != screen && !screen.IsAncestorOf(hovered))
+            return false;
+        var tools = screen.GetNodeOrNull<Node>("DrawingTools");
+        return tools == null || hovered != tools && !tools.IsAncestorOf(hovered);
+    }
+
+    private static Control? PathsNode() =>
+        NMapScreen.Instance is { } screen && GodotObject.IsInstanceValid(screen) ? screen.GetNodeOrNull<Control>("TheMap/Paths") : null;
+
+    /// <summary>Début du trait : une ligne du mod (pas l'encre du jeu, que les autres joueurs verraient).</summary>
+    private static void BeginStroke(InputEventMouseButton press)
+    {
+        CancelStroke();
+        if (PathsNode() is not { } paths)
+            return;
+        _strokeLine = new Line2D
+        {
+            Name = StrokeName,
+            Width = 6,
+            DefaultColor = new Color(StsColors.gold, 0.85f),
+            JointMode = Line2D.LineJointMode.Round,
+            BeginCapMode = Line2D.LineCapMode.Round,
+            EndCapMode = Line2D.LineCapMode.Round,
+            Antialiased = true,
+        };
+        paths.AddChild(_strokeLine);
+        AddStrokePoint(press);
+    }
+
+    private static void AddStrokePoint(InputEventMouse mouse)
+    {
+        if (_strokeLine is not { } line || !GodotObject.IsInstanceValid(line) || PathsNode() is not { } paths)
+        {
+            CancelStroke();
+            return;
+        }
+        var at = ((InputEventMouse)paths.MakeInputLocal(mouse)).Position;
+        if (line.GetPointCount() == 0 || line.GetPointPosition(line.GetPointCount() - 1).DistanceSquaredTo(at) >= 4)
+            line.AddPoint(at);
+    }
+
+    /// <summary>Fin du trait : le chemin qu'il dessine devient les salles choisies, et le trait disparaît.</summary>
+    private static void EndStroke()
+    {
+        var points = _strokeLine is { } line && GodotObject.IsInstanceValid(line) ? line.Points.ToList() : [];
+        CancelStroke();
+        if (points.Count == 0)
+            return;
+        // Simple clic : un point (la ligne en a besoin de deux pour se voir)
+        FromStroke(points);
+    }
+
+    private static void CancelStroke()
+    {
+        if (_strokeLine is { } line && GodotObject.IsInstanceValid(line))
+        {
+            line.GetParent()?.RemoveChild(line);
+            line.QueueFree();
+        }
+        _strokeLine = null;
+    }
+
+    /// <summary>Distance d'un point à une ligne brisée (un seul point : à ce point).</summary>
+    private static float Distance(Vector2 point, List<Vector2> line)
+    {
+        if (line.Count == 1)
+            return point.DistanceTo(line[0]);
+        float best = float.MaxValue;
+        for (int i = 1; i < line.Count; i++)
+        {
+            Vector2 a = line[i - 1], ab = line[i] - a;
+            float t = ab.LengthSquared() < 1e-6f ? 0 : Math.Clamp((point - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+            best = Math.Min(best, point.DistanceTo(a + ab * t));
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Chemin estimé d'après un trait : les salles à moins d'un demi-écart entre rangées du trait disent de quelle
+    /// rangée à quelle rangée il va ; sur ces rangées, le chemin possible (déplacement libre compris, un saut coûte un
+    /// demi-écart) le plus proche du trait, somme des distances. Les salles choisies avant ces rangées sont gardées
+    /// (le trait prolonge ou remplace la suite) ; entre elles et le trait, de préférence par l'un des meilleurs
+    /// chemins. Un simple clic droit sur une salle la choisit (trait d'un point).
+    /// </summary>
+    private static void FromStroke(List<Vector2> line)
+    {
+        if (NMapScreen.Instance is not { } screen || !GodotObject.IsInstanceValid(screen)
+            || CardRunStats.LocalPlayer?.RunState is not { } state)
+            return;
+        var pointsNode = screen.GetNode<Control>("TheMap/Points");
+        var nodes = pointsNode.GetChildren().OfType<NMapPoint>().Where(GodotObject.IsInstanceValid)
+            .GroupBy(n => n.Point.coord).ToDictionary(g => g.Key, g => g.First());
+        Vector2 At(NMapPoint node) => node.Position + node.PivotOffset;
+        var rowYs = nodes.Values.GroupBy(n => n.Point.coord.row).OrderBy(g => g.Key).Select(g => g.Average(n => At(n).Y)).ToList();
+        float spacing = rowYs.Count > 1 ? (float)Math.Abs((rowYs[^1] - rowYs[0]) / (rowYs.Count - 1)) : 150;
+        float radius = spacing * 0.5f;
+
+        int currentRow = state.CurrentMapPoint?.coord.row ?? -1;
+        var dist = nodes.Where(kv => kv.Key.row > currentRow).ToDictionary(kv => kv.Key, kv => Distance(At(kv.Value), line));
+        var near = dist.Where(kv => kv.Value <= radius).Select(kv => kv.Key.row).ToList();
+        if (near.Count == 0)
+            return;
+        int rowMin = near.Min(), rowMax = near.Max();
+
+        _map = state.Map;
+        int? free = FreeMovesNow(state);
+        _unlimited = free == -1;
+        int jumps = free switch { null => 0, -1 => 1, var n => n.Value };
+        var before = PickedPath.TakeWhile(p => p.coord.row < rowMin).ToList();
+        var onBest = Best.SelectMany(p => p).Select(p => p.coord).ToHashSet();
+        float Cost(MapPoint p) => p.coord.row >= rowMin
+            ? dist.TryGetValue(p.coord, out float d) ? d : spacing * 10
+            : onBest.Contains(p.coord) ? 0 : 1;
+
+        var memo = new Dictionary<(MapPoint, int), (float Cost, List<MapPoint>? Path)>();
+        (float Cost, List<MapPoint>? Path) Follow(MapPoint? at, int jumpsLeft)
+        {
+            (float, List<MapPoint>?) best = (float.MaxValue, null);
+            foreach (var (next, after) in Next(at, jumpsLeft))
+            {
+                if (next.coord.row > rowMax)
+                    continue;
+                float jump = at != null && !at.Children.Contains(next) ? radius : 0;
+                (float cost, List<MapPoint>? rest) = next.coord.row == rowMax ? (0f, []) : Rest(next, after);
+                if (rest == null)
+                    continue;
+                float total = Cost(next) + jump + cost;
+                if (total < best.Item1)
+                    best = (total, [next, .. rest]);
+            }
+            return best;
+        }
+        (float Cost, List<MapPoint>? Path) Rest(MapPoint at, int jumpsLeft)
+        {
+            if (!memo.TryGetValue((at, jumpsLeft), out var known))
+                memo[(at, jumpsLeft)] = known = Follow(at, jumpsLeft);
+            return known;
+        }
+
+        // Salles choisies gardées : toutes celles d'avant le trait si possible ; moins, si le trait suit alors mieux
+        // la carte (il part d'une salle qu'elles ne permettent pas d'atteindre)
+        List<MapPoint>? path = null;
+        var kept = before;
+        float bestCost = float.MaxValue;
+        for (int k = before.Count; k >= 0; k--)
+        {
+            var start = before.Take(k).ToList();
+            Walk(state.CurrentMapPoint, jumps, start.Select(p => p.coord), out int left);
+            var (cost, found) = Follow(k > 0 ? start[^1] : state.CurrentMapPoint, left);
+            // Écart entre ces salles et le trait : coûts de préférence (0 ou 1), comptés à part
+            float onStroke = found == null ? float.MaxValue : cost - found.Count(p => p.coord.row < rowMin && !onBest.Contains(p.coord));
+            if (found != null && onStroke < bestCost - radius * 0.25f)
+            {
+                (bestCost, path, kept) = (onStroke, found, start);
+            }
+        }
+        if (path == null)
+            return;
+        _picked = [.. kept.Select(p => p.coord), .. path.Select(p => p.coord)];
+        BugReport.Note($"Path finder: path drawn with right click, rows {rowMin}-{rowMax} ({_picked.Count} rooms picked)");
     }
 
     private static void Set(Action change)
@@ -666,14 +1085,24 @@ public static class MapPaths
         _unlimited = FreeMoves == -1;
         int jumps = FreeMoves switch { null => 0, -1 => 1, var n => n.Value };
         var current = state.CurrentMapPoint;
-        var first = current == null ? [(_map.StartingMapPoint, jumps)] : Moves(current, jumps).ToList();
+        // Salles choisies par le joueur (celles qu'on ne peut plus atteindre sont oubliées), puis la suite depuis la
+        // dernière
+        var prefix = Walk(current, jumps, _picked, out int afterPicked);
+        if (prefix.Count < _picked.Count)
+            _picked = prefix.Select(p => p.coord).ToList();
+        PickedPath = prefix;
+        var first = Next(prefix.Count > 0 ? prefix[^1] : current, afterPicked).ToList();
+        // Chemin choisi jusqu'au boss : rien à compléter
+        bool complete = first.Count == 0 && prefix.Count > 0;
 
         // Salles déjà faites dans l'acte, salle actuelle comprise
         var done = state.VisitedMapCoords.Select(c => _map.GetPoint(c)).OfType<MapPoint>().ToList();
         _done = done.GroupBy(p => p.PointType).ToDictionary(g => g.Key, g => g.Count());
+        // Pour le classement, les salles choisies comptent comme faites
+        done = [.. done, .. prefix];
         long doneVector = done.Sum(p => Unit(p.PointType));
 
-        var remaining = first.SelectMany(f => Suffix(f.Item1, f.Item2)).Distinct().ToList();
+        var remaining = complete ? [new Sig(0, _emptyPos)] : first.SelectMany(f => Suffix(f.Item1, f.Item2)).Distinct().ToList();
 
         // Classement appliqué dans l'ordre ; les nombres proposés pour un type sont ceux qui restent avant lui
         _possible = [];
@@ -683,7 +1112,7 @@ public static class MapPaths
             var values = remaining.Select(Total).Distinct().Order().ToList();
             _possible[type] = values;
             var rule = RuleOf(type)!.Value;
-            remaining = rule.Kind switch
+            var kept = rule.Kind switch
             {
                 RuleKind.Max when values.Count > 0 => remaining.Where(v => Total(v) == values[^1]).ToList(),
                 RuleKind.Min when values.Count > 0 => remaining.Where(v => Total(v) == values[0]).ToList(),
@@ -692,6 +1121,9 @@ public static class MapPaths
                 RuleKind.AtLeast => remaining.Where(v => Total(v) >= rule.N).ToList(),
                 _ => remaining,
             };
+            // Sauf avec des salles choisies à la main : un nombre qu'elles rendent impossible est ignoré (affiché en
+            // rouge), la suite est quand même complétée
+            remaining = kept.Count == 0 && prefix.Count > 0 ? remaining : kept;
             // Puis son placement, au même rang : les suites les mieux placées
             int i = Array.IndexOf(CountedTypes, type);
             if (_searchPlacements[i] is var placement and not Placement.None && remaining.Count > 0)
@@ -718,10 +1150,11 @@ public static class MapPaths
                         Truncated = true;
                         goto Done;
                     }
-                    bestPaths.Add(path);
+                    bestPaths.Add([.. prefix, .. path]);
                 }
         Done:
-        Best = bestPaths;
+        // Chemin choisi en entier : affiché quels que soient les nombres demandés
+        Best = complete ? [prefix] : bestPaths;
         if (watch.ElapsedMilliseconds > 200)
             Log.Info($"[{ModEntry.Id}] path finder: {watch.ElapsedMilliseconds} ms ({_suffix.Values.Sum(v => v.Count)} suffixes)");
     }
@@ -757,14 +1190,14 @@ public static class MapPaths
             lines.RemoveChild(child);
             child.QueueFree();
         }
-        lines.Visible = Best.Count > 0;
-        if (Best.Count == 0)
+        lines.Visible = Best.Count > 0 || PickedPath.Count > 0;
+        if (!lines.Visible)
             return;
         var nodes = screen.GetNode<Control>("TheMap/Points").GetChildren().OfType<NMapPoint>()
             .Where(GodotObject.IsInstanceValid)
             .GroupBy(n => n.Point.coord).ToDictionary(g => g.Key, g => g.First());
         var color = Order.Count > 0 ? Types.First(t => t.Type == Order[0]).Color : StsColors.gold;
-        var shown = ShowAll ? Best : [Best[Math.Clamp(Index, 0, Best.Count - 1)]];
+        IReadOnlyList<List<MapPoint>> shown = Best.Count == 0 ? [] : ShowAll ? Best : [Best[Math.Clamp(Index, 0, Best.Count - 1)]];
         // Sauts libres (Winged Boots, Flight) : vers une salle qui n'est pas reliée à la précédente
         var jumps = new HashSet<(MapCoord, MapCoord)>();
         Vector2 At(MapPoint point) => nodes[point.coord].Position + nodes[point.coord].PivotOffset;
@@ -790,6 +1223,26 @@ public static class MapPaths
                 // Tous à la fois : plus fins ; opaques, la transparence est celle du groupe
                 Width = ShowAll ? 8 : 12,
                 DefaultColor = color,
+                JointMode = Line2D.LineJointMode.Round,
+                BeginCapMode = Line2D.LineCapMode.Round,
+                EndCapMode = Line2D.LineCapMode.Round,
+                Antialiased = true,
+            });
+        }
+        // Salles choisies à la main : un trait crème par-dessus, depuis la salle actuelle
+        if (PickedPath.Count > 0)
+        {
+            var picked = new List<Vector2>();
+            if (CardRunStats.LocalPlayer?.RunState.CurrentMapPoint is { } here && nodes.ContainsKey(here.coord))
+                picked.Add(At(here));
+            picked.AddRange(PickedPath.Where(p => nodes.ContainsKey(p.coord)).Select(At));
+            if (picked.Count == 1)
+                picked.Add(picked[0] + new Vector2(0.1f, 0));
+            lines.AddChild(new Line2D
+            {
+                Points = [.. picked],
+                Width = 5,
+                DefaultColor = StsColors.cream,
                 JointMode = Line2D.LineJointMode.Round,
                 BeginCapMode = Line2D.LineCapMode.Round,
                 EndCapMode = Line2D.LineCapMode.Round,
@@ -871,6 +1324,19 @@ internal sealed class PathFinderTab : IRunPanelTab
 
         var best = MapPaths.Best;
         content.AddChild(RunPanel.Label("Path", 18, StsColors.halfTransparentCream));
+        // Salles choisies à la main : un clic sur la carte les ajoute (ou les retire), la suite est complétée
+        var pickRow = Row(content);
+        var pick = Choice("Pick rooms", MapPaths.Picking, () => MapPaths.SetPicking(!MapPaths.Picking));
+        pick.TooltipText = "Click rooms on the map to put them on your path; the rest is completed with the choices above.\n"
+                           + "Click a picked room to remove it and the ones after. Clicking rooms doesn't travel while this is on.\n"
+                           + "Hold right click to draw your path instead: the closest path is picked (the game's pen is off while this is on).";
+        pickRow.AddChild(pick);
+        if (MapPaths.PickedPath.Count > 0)
+            pickRow.AddChild(Choice("Clear", false, MapPaths.ClearPicked));
+        if (MapPaths.Picking)
+            content.AddChild(RunPanel.Label("Click rooms, or draw with right click (travel paused)", 16, StsColors.gold));
+        if (MapPaths.PickedPath.Count > 0)
+            content.AddChild(RunPanel.Label($"{MapPaths.PickedPath.Count} room{(MapPaths.PickedPath.Count == 1 ? "" : "s")} picked", 16, StsColors.cream));
         if (best.Count > 0)
             FreeMovesLine(content);
         if (best.Count == 0)
@@ -963,7 +1429,9 @@ internal sealed class PathFinderTab : IRunPanelTab
             if (number == count && impossible)
             {
                 button.AddThemeColorOverride("font_color", StsColors.red);
-                button.TooltipText = "No path with this number once the types above it are applied";
+                button.TooltipText = MapPaths.PickedPath.Count > 0
+                    ? "No path with this number after your picked rooms: ignored"
+                    : "No path with this number once the types above it are applied";
             }
             row.AddChild(button);
         }

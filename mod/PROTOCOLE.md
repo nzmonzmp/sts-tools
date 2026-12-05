@@ -39,6 +39,11 @@ grep -c -a discord.com/api/webhooks dist/StsTools/StsTools.dll
 
 ## Installer et relancer le jeu
 
+Le jeu peut être fermé sans demander, même partie en cours (accord du 2026-12-05 : « tu peux fermer mon jeu »), pour
+installer comme pour tester : une fermeture propre (SIGTERM) sauvegarde la partie, que le joueur retrouve avec
+Continuer. Les tests se font ensuite sur une fausse partie lancée depuis le menu principal (`fakemp`), jamais par-dessus
+la vraie partie ; sauvegardes copiées et empreintes (md5) relevées après la fermeture, comparées à la fin du test.
+
 Après chaque installation, le jeu doit tourner. Le fermer proprement (SIGTERM), vérifier qu'il est vraiment fermé, et
 relancer seulement dans ce cas. Le `crashpad_handler` du jeu ou un `steamerrorreporter` peuvent garder en vie le
 lanceur de Steam (`AppId=2868840`), qui ignore alors toute demande de lancement. Ne jamais toucher à `fossilize_replay`
@@ -66,7 +71,7 @@ Build de test installée ; commandes déposées dans `user://StsTools/test/` par
 - État : `ping`, `state` (JSON : écran, partie, GUI, carte, Path finder), `combat`, `cards`, `graph`, `points`.
 - Affichage : `screenshot [nom] [échelle]` (PNG dans le dossier de test ; 0.5 à 0.6 suffit), `tree [texte]`,
   `nodes <chemin> [profondeur]` (type, nom, position, taille ; lire sans rien cliquer).
-- Actions : `click <texte>`, `clickat`/`rclick`/`move <x> <y>`, `scroll`, `key <nom> [n]`, `console <commande>`,
+- Actions : `click <texte>`, `clickat`/`rclick`/`move <x> <y>`, `rdrag <x> <y> [<x> <y>…] [hold]` (trait au clic droit maintenu ; `hold` le garde enfoncé, `rup` le relâche), `scroll`, `key <nom> [n]`, `console <commande>`,
   `gui open|close|tab <titre>[/<sous-onglet>]` (`gui tab Combat/End turn`), `map open|close`, `hoverpoint`/`clickpoint <col> <ligne>`, `play`, `aim`, `endturn`, `deletehistory` (supprime tout l'historique du profil, Steam Cloud compris),
   `pickcard`.
 - Combat : `check <carte> [ennemi]` joue la carte et affiche l'aperçu du mod (avant le dernier clic) puis les

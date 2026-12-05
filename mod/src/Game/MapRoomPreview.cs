@@ -36,6 +36,9 @@ public static class MapRoomPreview
 {
     private static bool _installed;
     private static NMapPoint? _hovered;
+
+    /// <summary>Salle sous la souris (survol du jeu : rien quand une autre partie de l'écran la couvre).</summary>
+    internal static NMapPoint? Hovered => _hovered is { } point && GodotObject.IsInstanceValid(point) && point.IsVisibleInTree() ? point : null;
     private static PanelContainer? _panel;
     private static GridContainer? _grid;
     private static string? _key;

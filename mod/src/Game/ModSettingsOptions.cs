@@ -106,6 +106,10 @@ public static class ModSettingsOptions
                 Feature("path.travel", "Follow the path automatically", () => ModOptions.MapPathAutoTravel,
                     (s, v) => s.MapPathAutoTravel = v),
             ]),
+            ("Combat", [
+                Feature("combat.fast", "Fast mode: no animation that slows down combats, Save and Quit or Continue", () => ModOptions.FastCombat,
+                    (s, v) => s.FastCombat = v),
+            ]),
             ("Mod guide (? buttons)", [
                 Feature("help.gui", "Show the ? button in the GUI", () => ModOptions.HelpInGui, (s, v) => s.HelpInGui = v),
                 Feature("help.stats", "Show the ? button in the Stats screen", () => ModOptions.HelpInStats, (s, v) => s.HelpInStats = v),

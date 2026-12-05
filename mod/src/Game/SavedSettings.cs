@@ -72,6 +72,9 @@ public sealed class SavedSettings
     /// <summary>Chercheur de chemins : le chemin tracé est suivi tout seul (vote pour sa prochaine salle)</summary>
     public bool MapPathAutoTravel { get; set; }
 
+    /// <summary>Fast mode : en combat, plus d'animation qui rallonge le combat (FastCombat)</summary>
+    public bool FastCombat { get; set; }
+
     /// <summary>Rapports de plantage : « ask » (demander au menu principal), « always » (envoyer sans demander) ou « never »</summary>
     public string CrashReports { get; set; } = "ask";
 
