@@ -479,10 +479,55 @@ public static class MapPaths
     /// Salles choisies à la main, à la suite de la salle actuelle (chacune atteignable depuis la précédente) : début
     /// imposé de tous les chemins. Gardées pour cette carte seulement ; celles déjà atteintes en sont retirées.
     /// </summary>
-    private static List<MapCoord> _picked = [];
+    private static List<MapCoord> _picked
+    {
+        get => _pickedRooms;
+        set
+        {
+            _pickedRooms = value;
+            SavePicked();
+        }
+    }
 
-    /// <summary>Carte et acte des salles choisies.</summary>
+    private static List<MapCoord> _pickedRooms = [];
+
+    /// <summary>
+    /// Partie et acte des salles choisies (graine, début de la partie, acte) : la même carte après Save and Quit /
+    /// Continue ou un redémarrage du jeu, où l'objet carte est recréé.
+    /// </summary>
     private static string? _pickedMap;
+
+    /// <summary>Salles choisies telles qu'écrites dans settings.json : réécrites seulement si elles changent.</summary>
+    private static string? _pickedSaved;
+
+    /// <summary>Salles choisies gardées dans settings.json avec leur partie et leur acte.</summary>
+    private static void SavePicked()
+    {
+        if (_pickedMap == null)
+            return;
+        var rooms = _pickedRooms.Select(c => $"{c.col},{c.row}").ToList();
+        string saved = $"{_pickedMap}|{string.Join(" ", rooms)}";
+        if (saved == _pickedSaved)
+            return;
+        _pickedSaved = saved;
+        var settings = SavedSettings.Load();
+        settings.MapPathPickedMap = _pickedMap;
+        settings.MapPathPicked = rooms;
+        settings.Save();
+    }
+
+    /// <summary>Salles choisies sauvegardées pour cette partie et cet acte, sinon aucune.</summary>
+    private static List<MapCoord> LoadPicked(string map)
+    {
+        var settings = SavedSettings.Load();
+        if (settings.MapPathPickedMap != map)
+            return [];
+        var rooms = new List<MapCoord>();
+        foreach (var room in settings.MapPathPicked)
+            if (room.Split(',') is [var col, var row] && int.TryParse(col, out int c) && int.TryParse(row, out int r))
+                rooms.Add(new MapCoord(c, r));
+        return rooms;
+    }
 
     /// <summary>Salles choisies valides, calculées par la dernière recherche.</summary>
     internal static IReadOnlyList<MapPoint> PickedPath { get; private set; } = [];
@@ -505,15 +550,17 @@ public static class MapPaths
         BugReport.Note("Path finder: picked rooms cleared");
     }
 
-    /// <summary>Nouvelle carte : rien de choisi ; salle choisie atteinte : elle et celles d'avant sont retirées.</summary>
+    /// <summary>Nouvelle carte : les salles choisies sauvegardées pour elle ; salle choisie atteinte : elle et celles d'avant sont retirées.</summary>
     private static void SyncPicked(IRunState state)
     {
-        string map = $"{state.Map.GetHashCode()}|{state.CurrentActIndex}";
+        string map = $"{CardRunStats.RunKey(state)}|{state.CurrentActIndex}";
         if (map != _pickedMap)
         {
+            // Autre partie ou acte suivant : rien ; même partie reprise : les salles choisies sauvegardées
             _pickedMap = map;
-            _picked = [];
-            return;
+            _picked = LoadPicked(map);
+            if (_pickedRooms.Count > 0)
+                BugReport.Note($"Path finder: {_pickedRooms.Count} picked rooms restored for act {state.CurrentActIndex + 1}");
         }
         if (state.CurrentMapPoint is { } current && _picked.IndexOf(current.coord) is >= 0 and var reached)
             _picked = _picked.Skip(reached + 1).ToList();

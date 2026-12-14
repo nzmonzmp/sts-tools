@@ -788,7 +788,7 @@ public sealed class PlaySimulation
         int hpBefore = player.Creature.CurrentHp;
         // Jamais les vrais tirages à venir : la première simulation aussi a les siens
         rngs.Perturb(draw + 1);
-        var melodiesBefore = Melodies.Where(m => MelodyCmd.PlayedThisTurn(player, m.Tag)).Select(m => m.Tag).ToList();
+        var melodiesBefore = Melodies.Where(m => MelodyCmd.HasMelody(player, m.Tag)).Select(m => m.Tag).ToList();
         Enter(sim);
         try
         {
@@ -796,7 +796,7 @@ public sealed class PlaySimulation
             // Mélodies (Wah, Cho, Ki) gagnées : première carte du tour avec ce tag, jouée par la carte ou par un
             // effet (Lost Lute…) ; le jeu les lit dans l'historique, où la simulation ajoute ses cartes
             foreach (var (tag, name, icon) in Melodies)
-                if (!melodiesBefore.Contains(tag) && MelodyCmd.PlayedThisTurn(player, tag))
+                if (!melodiesBefore.Contains(tag) && MelodyCmd.HasMelody(player, tag))
                 {
                     sim._outcome.Add(player.Creature, Stat.Melody + name, 1);
                     sim._outcome.PowerIcons[Stat.Melody + name] = icon;
@@ -2248,9 +2248,9 @@ public sealed class PlaySimulation
             decimal blocked = props.HasFlag(ValueProp.Unblockable) ? 0 : Math.Min(blocker[1], modified);
             blocker[1] -= (int)blocked;
             decimal rest = Math.Max(modified - blocked, 0);
-            decimal unblocked = Hook.ModifyHpLost(runState, _combat, target, rest, props, dealer, cardSource, HpLossHookPhase.BeforeOsty, out _);
+            decimal unblocked = Hook.ModifyHpLost(runState, _combat, target, rest, props, dealer, cardSource, DamagePreviewTiming.None, HpLossHookPhase.BeforeOsty, out _);
             var receiver = Hook.ModifyUnblockedDamageTarget(_combat, target, unblocked, props, dealer);
-            unblocked = Hook.ModifyHpLost(runState, _combat, receiver, unblocked, props, dealer, cardSource, HpLossHookPhase.AfterOsty, out _);
+            unblocked = Hook.ModifyHpLost(runState, _combat, receiver, unblocked, props, dealer, cardSource, DamagePreviewTiming.None, HpLossHookPhase.AfterOsty, out _);
             var body = Body(receiver);
             int lost = (int)Math.Clamp(unblocked, 0, 999999999);
             bool killed = body[0] > 0 && lost >= body[0];
@@ -2260,7 +2260,7 @@ public sealed class PlaySimulation
             // Osty tué à la place de son maître : le surplus passe au maître, comme le jeu
             if (receiver != target && lost > hpLost)
             {
-                decimal rest2 = Hook.ModifyHpLost(runState, _combat, target, lost - hpLost, props, dealer, cardSource, HpLossHookPhase.AfterOsty, out _);
+                decimal rest2 = Hook.ModifyHpLost(runState, _combat, target, lost - hpLost, props, dealer, cardSource, DamagePreviewTiming.None, HpLossHookPhase.AfterOsty, out _);
                 var targetBody = Body(target);
                 int targetLost = Math.Min((int)Math.Clamp(rest2, 0, 999999999), Math.Max(0, targetBody[0]));
                 if (targetLost > 0)
@@ -2685,15 +2685,15 @@ public sealed class PlaySimulation
     /// <summary>Ce qui modifie une perte de PV avant qu'Osty la prenne à la place de son maître (sur la cible du coup).</summary>
     private static readonly Func<AbstractModel, Creature, decimal, Creature?, decimal>[] HpLossBeforeOsty =
     [
-        (m, t, a, d) => m.ModifyHpLostBeforeOsty(t, a, ValueProp.Move, d, null),
-        (m, t, a, d) => m.ModifyHpLostBeforeOstyLate(t, a, ValueProp.Move, d, null),
+        (m, t, a, d) => m.ModifyHpLostBeforeOsty(t, a, ValueProp.Move, d, null, DamagePreviewTiming.None),
+        (m, t, a, d) => m.ModifyHpLostBeforeOstyLate(t, a, ValueProp.Move, d, null, DamagePreviewTiming.None),
     ];
 
     /// <summary>Puis ce qui la modifie sur celui qui la prend (Osty ou le joueur).</summary>
     private static readonly Func<AbstractModel, Creature, decimal, Creature?, decimal>[] HpLossAfterOsty =
     [
-        (m, t, a, d) => m.ModifyHpLostAfterOsty(t, a, ValueProp.Move, d, null),
-        (m, t, a, d) => m.ModifyHpLostAfterOstyLate(t, a, ValueProp.Move, d, null),
+        (m, t, a, d) => m.ModifyHpLostAfterOsty(t, a, ValueProp.Move, d, null, DamagePreviewTiming.None),
+        (m, t, a, d) => m.ModifyHpLostAfterOstyLate(t, a, ValueProp.Move, d, null, DamagePreviewTiming.None),
     ];
 
     /// <summary>Perte de PV après les écouteurs qui la modifient, dans l'ordre du jeu, sans ceux déjà usés.</summary>

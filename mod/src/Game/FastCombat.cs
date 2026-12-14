@@ -1,3 +1,4 @@
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
@@ -198,9 +199,13 @@ public static class FastCombat
     }
 
     /// <summary>Effet de disparition d'un monstre mort : joué à côté, le combat ne l'attend pas en Instant.</summary>
-    [HarmonyPatch(typeof(NMonsterDeathVfx), nameof(NMonsterDeathVfx.Create))]
+    [HarmonyPatch]
     public static class DeathVfxPatch
     {
+        // Les deux surcharges (un monstre, ou plusieurs à la fois) : nommée seule, Harmony refusait de choisir
+        public static IEnumerable<MethodBase> TargetMethods() =>
+            AccessTools.GetDeclaredMethods(typeof(NMonsterDeathVfx)).Where(m => m.Name == nameof(NMonsterDeathVfx.Create));
+
         public static void Prefix(out bool __state) => __state = Suspend();
 
         public static void Finalizer(bool __state) => Resume(__state);

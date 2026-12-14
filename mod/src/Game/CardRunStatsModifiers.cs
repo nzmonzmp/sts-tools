@@ -190,7 +190,7 @@ public sealed partial class CardRunStats
     public static class HpLostPatch
     {
         public static void Postfix(IRunState runState, ICombatState? combatState, Creature target, decimal amount, ValueProp props,
-            Creature? dealer, CardModel? cardSource, HpLossHookPhase phases, decimal __result)
+            Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing, HpLossHookPhase phases, decimal __result)
         {
             if (__result == amount || !Live(combatState))
                 return;
@@ -200,13 +200,13 @@ public sealed partial class CardRunStats
                 decimal a = amount;
                 if (phases.HasFlag(HpLossHookPhase.BeforeOsty))
                 {
-                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostBeforeOsty(target, x, props, dealer, cardSource), changes);
-                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostBeforeOstyLate(target, x, props, dealer, cardSource), changes);
+                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostBeforeOsty(target, x, props, dealer, cardSource, timing), changes);
+                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostBeforeOstyLate(target, x, props, dealer, cardSource, timing), changes);
                 }
                 if (phases.HasFlag(HpLossHookPhase.AfterOsty))
                 {
-                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostAfterOsty(target, x, props, dealer, cardSource), changes);
-                    Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostAfterOstyLate(target, x, props, dealer, cardSource), changes);
+                    a = Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostAfterOsty(target, x, props, dealer, cardSource, timing), changes);
+                    Replay(runState.IterateHookListeners(combatState), a, (m, x) => m.ModifyHpLostAfterOstyLate(target, x, props, dealer, cardSource, timing), changes);
                 }
                 if (!target.IsEnemy)
                     CreditChanges(changes, Prevented, -1);

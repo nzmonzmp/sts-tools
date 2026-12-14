@@ -211,7 +211,9 @@ est ajoutée ; plus loin, elle est reliée par l'un des meilleurs chemins s'il y
 libres compris) ; sinon reliée à une salle choisie plus tôt. Clic sur une salle choisie : retirée avec celles d'après ;
 sur la salle actuelle (ou « Clear ») : tout est retiré. Les salles choisies commencent tous les chemins, la recherche
 complète la suite (elles comptent comme faites pour le classement) ; jusqu'au boss, le chemin est affiché tel quel.
-Trait crème par-dessus ; « Draw » les dessine aussi. Gardées pour la carte en cours, retirées une fois atteintes.
+Trait crème par-dessus ; « Draw » les dessine aussi. Gardées pour la carte en cours, retirées une fois atteintes ;
+sauvegardées (settings.json, avec la graine, le début de la partie et l'acte) : retrouvées après Save and Quit /
+Continue ou un redémarrage du jeu, oubliées dans une autre partie ou à l'acte suivant.
 En mode Pick, le clic droit maintenu sur la carte trace un trait du mod (doré, visible pendant le tracé, pas l'encre
 du jeu : le crayon du jeu est coupé au clic droit tant que le mode est actif, les autres joueurs ne voient rien) ; au
 relâchement, les salles à moins d'un demi-écart entre rangées disent de quelle rangée à quelle rangée il va ; sur ces

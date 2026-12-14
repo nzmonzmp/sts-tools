@@ -57,8 +57,10 @@ public static class TestBridge
           saveput <path> <file>     write a save file through the game's save store (local and Steam Cloud) from
                                     an absolute file path: restores a save after a test
           savedel <path>            delete a save file through the game's save store (local and Steam Cloud)
-          fakemp <char> [<char>...] NEW test run, saves blocked (one player per character, you are the first; the
+          fakemp <char> [<char>...] [dread] [a<n>]
+                                    NEW test run, saves blocked (one player per character, you are the first; the
                                     others never act). Saves come back at the main menu (the test run is gone)
+          loadplayer <file>         fake run: deck, relics, potions, HP from a fight exported by sts2-coach
           graph                     JSON: every map point (coord, type, children), visited coords, free moves
           cards                     visible cards outside the hand (rewards, choices, shop): index, title, text
           pickcard <i>              click the visible card with this index (see cards)
@@ -406,6 +408,8 @@ public static class TestBridge
             }
             case "fakemp":
                 return await FakeMultiplayer(args);
+            case "loadplayer":
+                return await LoadPlayer(args);
             case "graph":
             {
                 var state = CardRunStats.LocalPlayer?.RunState ?? throw new InvalidOperationException("not in a run");
@@ -752,10 +756,89 @@ public static class TestBridge
     /// <summary>Progression du profil au début de la partie de test, remise à la fin.</summary>
     private static string? _progressBefore;
 
+    /// <summary>
+    /// loadplayer <fichier> : deck (améliorations comprises), reliques, potions et PV du joueur pris dans un combat
+    /// exporté par sts2-coach (« save » : sauvegarde reconstruite au début du combat). Fausse partie seulement.
+    /// </summary>
+    private static async Task<string> LoadPlayer(string[] args)
+    {
+        if (!_fakeRun) throw new InvalidOperationException("fake run only (fakemp)");
+        var player = CardRunStats.LocalPlayer ?? throw new InvalidOperationException("not in a run");
+        var state = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState();
+        var doc = JsonDocument.Parse(System.IO.File.ReadAllText(args[0])).RootElement;
+        var p = doc.GetProperty("save").GetProperty("players")[0];
+        var notes = new List<string>();
+        foreach (var r in player.Relics.ToList())
+            await MegaCrit.Sts2.Core.Commands.RelicCmd.Remove(r);
+        foreach (var r in p.GetProperty("relics").EnumerateArray())
+        {
+            var id = r.GetProperty("id").GetString()!.Replace("RELIC.", "");
+            var m = MegaCrit.Sts2.Core.Models.ModelDb.AllRelics.FirstOrDefault(x => x.Id.Entry == id);
+            if (m == null) { notes.Add("relic? " + id); continue; }
+            await MegaCrit.Sts2.Core.Commands.RelicCmd.Obtain(m.ToMutable(), player);
+        }
+        await MegaCrit.Sts2.Core.Commands.CardPileCmd.RemoveFromDeck(player.Deck.Cards.ToList(), false);
+        foreach (var c in p.GetProperty("deck").EnumerateArray())
+        {
+            var id = c.GetProperty("id").GetString()!.Replace("CARD.", "");
+            var m = MegaCrit.Sts2.Core.Models.ModelDb.AllCards.FirstOrDefault(x => x.Id.Entry == id);
+            if (m == null) { notes.Add("card? " + id); continue; }
+            var card = state.CreateCard(m, player);
+            int up = c.TryGetProperty("current_upgrade_level", out var u) ? u.GetInt32() : 0;
+            for (int i = 0; i < up; i++) MegaCrit.Sts2.Core.Commands.CardCmd.Upgrade(card);
+            if (c.TryGetProperty("enchantment", out var e))
+            {
+                var eid = e.GetProperty("id").GetString()!.Replace("ENCHANTMENT.", "");
+                var em = MegaCrit.Sts2.Core.Models.ModelDb.GetById<MegaCrit.Sts2.Core.Models.EnchantmentModel>(
+                    new MegaCrit.Sts2.Core.Models.ModelId(MegaCrit.Sts2.Core.Models.ModelId.SlugifyCategory<MegaCrit.Sts2.Core.Models.EnchantmentModel>(), eid)).ToMutable();
+                MegaCrit.Sts2.Core.Commands.CardCmd.Enchant(em, card, e.TryGetProperty("amount", out var am) ? am.GetInt32() : 1);
+                notes.Add($"{id} enchanted {eid}");
+            }
+            await MegaCrit.Sts2.Core.Commands.CardPileCmd.Add(card, MegaCrit.Sts2.Core.Entities.Cards.PileType.Deck);
+        }
+        foreach (var slot in player.PotionSlots.ToList())
+            if (slot != null) await MegaCrit.Sts2.Core.Commands.PotionCmd.Discard(slot);
+        foreach (var x in p.GetProperty("potions").EnumerateArray())
+        {
+            var id = x.GetProperty("id").GetString()!.Replace("POTION.", "");
+            var m = MegaCrit.Sts2.Core.Models.ModelDb.AllPotions.FirstOrDefault(y => y.Id.Entry == id);
+            if (m == null) { notes.Add("potion? " + id); continue; }
+            await MegaCrit.Sts2.Core.Commands.PotionCmd.TryToProcure(m.ToMutable(), player);
+        }
+        // boss du combat exporté : devient le boss de l'acte, pour que le mode Dread retire la domination de l'acte en
+        // entrant dans ce combat, comme dans la vraie partie
+        if (doc.GetProperty("room").GetString() == "Boss")
+        {
+            var bid = doc.GetProperty("encounter").GetString()!;
+            var boss = MegaCrit.Sts2.Core.Models.ModelDb.AllEncounters.First(x => x.Id.Entry == bid);
+            state.Act.SetBossEncounter(boss);
+            notes.Add("act boss " + bid);
+        }
+        player.Creature.SetMaxHpInternal(p.GetProperty("max_hp").GetInt32());
+        player.Creature.SetCurrentHpInternal(p.GetProperty("current_hp").GetInt32());
+        await Frames(10);
+        return $"deck {player.Deck.Cards.Count}, relics {player.Relics.Count}, potions " +
+            string.Join(",", player.PotionSlots.Select(x => x?.Id.Entry ?? "-")) +
+            $", hp {player.Creature.CurrentHp}/{player.Creature.MaxHp}" + (notes.Count > 0 ? "; " + string.Join("; ", notes) : "");
+    }
+
     private static async Task<string> FakeMultiplayer(string[] args)
     {
         if (args.Length < 1)
             throw new ArgumentException("fakemp <character> [<character>...] (one: a solo test run; e.g. IRONCLAD SILENT)");
+        // Options : « dread » (mode Dread) et « a<n> » (ascension n), ex. fakemp IRONCLAD dread a10
+        var mode = MegaCrit.Sts2.Core.Runs.GameMode.Standard;
+        int ascension = 0;
+        var chars = new List<string>();
+        foreach (var a in args)
+        {
+            if (a.Equals("dread", StringComparison.OrdinalIgnoreCase)) mode = MegaCrit.Sts2.Core.Runs.GameMode.Dread;
+            else if (a.Length > 1 && (a[0] == 'a' || a[0] == 'A') && int.TryParse(a[1..], out var n)) ascension = n;
+            else chars.Add(a);
+        }
+        args = chars.ToArray();
+        if (args.Length < 1)
+            throw new ArgumentException("fakemp <character> [<character>...] [dread] [a<n>]");
         var characters = args.Select(a => MegaCrit.Sts2.Core.Models.ModelDb.AllCharacters
                 .FirstOrDefault(c => c.Id.Entry.Equals(a, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"unknown character {a}: " +
@@ -776,8 +859,8 @@ public static class TestBridge
         var players = characters.Select((c, i) =>
             MegaCrit.Sts2.Core.Entities.Players.Player.CreateForNewRun(c, unlocks, (ulong)(i + 1))).ToList();
         var acts = MegaCrit.Sts2.Core.Models.ActModel.GetDefaultList().Select(a => a.ToMutable()).ToList();
-        var state = MegaCrit.Sts2.Core.Runs.RunState.CreateForNewRun(players, acts, [], MegaCrit.Sts2.Core.Runs.GameMode.Standard,
-            isCustom: false, ascensionLevel: 0, MegaCrit.Sts2.Core.Helpers.SeedHelper.GetRandomSeed());
+        var state = MegaCrit.Sts2.Core.Runs.RunState.CreateForNewRun(players, acts, [], mode,
+            isCustom: false, ascensionLevel: ascension, MegaCrit.Sts2.Core.Helpers.SeedHelper.GetRandomSeed());
         var run = MegaCrit.Sts2.Core.Runs.RunManager.Instance;
         run.SetUpNewSingleplayer(state, shouldSave: false);
         await MegaCrit.Sts2.Core.Assets.PreloadManager.LoadRunAssets(state.Players.Select(p => p.Character));
@@ -789,7 +872,7 @@ public static class TestBridge
         run.MapSelectionSynchronizer.OnLocationChanged(state.MapLocation);
         await run.EnterAct(0);
         await Frames(30);
-        return $"fake multiplayer run: {string.Join(", ", characters.Select(c => c.Id.Entry))}; saves blocked";
+        return $"fake multiplayer run: {string.Join(", ", characters.Select(c => c.Id.Entry))} ({mode}, A{ascension}); saves blocked";
     }
 
     /// <summary>

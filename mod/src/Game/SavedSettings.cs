@@ -72,6 +72,13 @@ public sealed class SavedSettings
     /// <summary>Chercheur de chemins : le chemin tracé est suivi tout seul (vote pour sa prochaine salle)</summary>
     public bool MapPathAutoTravel { get; set; }
 
+    /// <summary>
+    /// Chercheur de chemins : salles choisies à la main (« colonne,ligne », dans l'ordre) et leur partie et acte
+    /// (MapPaths) ; gardées pour reprendre la même partie
+    /// </summary>
+    public string? MapPathPickedMap { get; set; }
+    public List<string> MapPathPicked { get; set; } = [];
+
     /// <summary>Fast mode : en combat, plus d'animation qui rallonge le combat (FastCombat)</summary>
     public bool FastCombat { get; set; }
 

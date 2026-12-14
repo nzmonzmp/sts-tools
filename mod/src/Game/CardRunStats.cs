@@ -588,7 +588,7 @@ public sealed partial class CardRunStats
     /// <summary>
     /// Graine et heure de début de la partie : différentes d'une partie à l'autre, identiques quand on la reprend.
     /// </summary>
-    private static string RunKey(IRunState runState)
+    internal static string RunKey(IRunState runState)
     {
         long start = 0;
         try
