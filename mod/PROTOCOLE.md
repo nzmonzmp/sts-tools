@@ -25,14 +25,15 @@ Depuis `mod/`, avec `export DOTNET_ROOT=~/.dotnet PATH=~/.dotnet:$PATH`.
 
 Le code réservé aux tests est entre `#if TESTBRIDGE` et `#endif` : `TestBridge.cs`, `AllRelicsConsoleCmd.cs`
 (`allrelics [obtain|gained]` : toutes les reliques), `ConsoleGainPatch.cs` (taper le nom d'une relique ou d'une carte
-dans la console pour la gagner), lecture de `user://StsTools/test_history`. Tout nouvel outil de test va aussi derrière
+dans la console pour la gagner), `CoachConsoleCmd.cs` (`conseil` : lance le coach de sts2-coach dans un terminal, via
+le service `sts2-conseil.path` de `sts2-coach/outils/installer_lanceur_conseil.sh`), lecture de `user://StsTools/test_history`. Tout nouvel outil de test va aussi derrière
 `TESTBRIDGE`.
 
 Avant de donner la build joueurs, vérifier qu'elle ne contient rien de tout ça ni aucun webhook (les trois doivent
 afficher 0) :
 
 ```sh
-strings -a dist/StsTools/StsTools.dll | grep -c -E "TestBridge|ConsoleGainPatch|AllRelicsConsoleCmd"
+strings -a dist/StsTools/StsTools.dll | grep -c -E "TestBridge|ConsoleGainPatch|AllRelicsConsoleCmd|CoachConsoleCmd"
 strings -e l dist/StsTools/StsTools.dll | grep -c -i -E "allrelics|test_history"
 grep -c -a discord.com/api/webhooks dist/StsTools/StsTools.dll
 ```
