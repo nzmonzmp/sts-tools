@@ -39,12 +39,20 @@ public static class ModSettingsOptions
     {
         static Toggle Feature(string id, string title, Func<bool> get, Action<SavedSettings, bool> set) =>
             new(id, title, get, v => ModOptions.Set(s => set(s, v)));
-        // Onglet choisi tout seul à un moment de la partie : « None » (rien ne change) ou un onglet. Pas Path finder :
-        // il ne s'ouvre ni en combat, ni aux récompenses, ni chez un marchand
-        static Choice AutoTab(string id, string title, Func<string?> get, Action<SavedSettings, string?> set) =>
-            new(id, title, ["None", .. AutoTabs.Choices],
-                () => get() is { } t ? Array.IndexOf(AutoTabs.Choices, t) + 1 : 0,
-                i => ModOptions.Set(s => set(s, i == 0 ? null : AutoTabs.Choices[i - 1])));
+        // Onglet choisi tout seul à un moment de la partie : « None » (rien ne change) ou un onglet. Path finder
+        // seulement pour la carte : il ne s'ouvre ni en combat, ni aux récompenses, ni chez un marchand
+        static Choice AutoTab(string id, string title, Func<string?> get, Action<SavedSettings, string?> set, string[]? tabs = null)
+        {
+            var choices = tabs ?? AutoTabs.Choices;
+            return new(id, title, ["None", .. choices],
+                () => get() is { } t ? Array.IndexOf(choices, t) + 1 : 0,
+                i => ModOptions.Set(s => set(s, i == 0 ? null : choices[i - 1])));
+        }
+        // GUI ouvert ou fermé tout seul au même moment ; « No change » par défaut
+        static Choice AutoGui(string id, string title, Func<string> get, Action<SavedSettings, string> set) =>
+            new(id, title, ["No change", "Open", "Closed"],
+                () => Math.Max(0, Array.IndexOf(AutoGuiValues, get())),
+                i => ModOptions.Set(s => set(s, AutoGuiValues[i])));
         // Deck, Game et Combat sont toujours proposés : au moins un reste visible
         static bool OtherAlwaysShown(string tab) =>
             new[] { "Deck", "Game", "Combat" }.Any(t => t != tab && !ModOptions.IsTabHidden(t));
@@ -81,11 +89,17 @@ public static class ModSettingsOptions
                     () => Math.Max(0, Array.IndexOf(PanelValues, ModOptions.OpenPanel)),
                     i => ModOptions.Set(s => s.OpenPanel = PanelValues[i])),
             ]),
-            ("Switching tabs automatically", [
-                AutoTab("auto.combatstart", "When a combat starts", () => ModOptions.TabOnCombatStart, (s, t) => s.TabOnCombatStart = t),
-                AutoTab("auto.turnstart", "When your turn starts", () => ModOptions.TabOnTurnStart, (s, t) => s.TabOnTurnStart = t),
-                AutoTab("auto.combatend", "When a combat ends", () => ModOptions.TabOnCombatEnd, (s, t) => s.TabOnCombatEnd = t),
-                AutoTab("auto.merchant", "At a merchant", () => ModOptions.TabOnMerchant, (s, t) => s.TabOnMerchant = t),
+            ("GUI at key moments", [
+                AutoGui("auto.combatstart.gui", "When a combat starts: GUI", () => ModOptions.GuiOnCombatStart, (s, v) => s.GuiOnCombatStart = v),
+                AutoTab("auto.combatstart", "When a combat starts: tab", () => ModOptions.TabOnCombatStart, (s, t) => s.TabOnCombatStart = t),
+                AutoGui("auto.turnstart.gui", "When your turn starts: GUI", () => ModOptions.GuiOnTurnStart, (s, v) => s.GuiOnTurnStart = v),
+                AutoTab("auto.turnstart", "When your turn starts: tab", () => ModOptions.TabOnTurnStart, (s, t) => s.TabOnTurnStart = t),
+                AutoGui("auto.combatend.gui", "When a combat ends: GUI", () => ModOptions.GuiOnCombatEnd, (s, v) => s.GuiOnCombatEnd = v),
+                AutoTab("auto.combatend", "When a combat ends: tab", () => ModOptions.TabOnCombatEnd, (s, t) => s.TabOnCombatEnd = t),
+                AutoGui("auto.merchant.gui", "At a merchant: GUI", () => ModOptions.GuiOnMerchant, (s, v) => s.GuiOnMerchant = v),
+                AutoTab("auto.merchant", "At a merchant: tab", () => ModOptions.TabOnMerchant, (s, t) => s.TabOnMerchant = t),
+                AutoGui("auto.map.gui", "When the map opens: GUI", () => ModOptions.GuiOnMap, (s, v) => s.GuiOnMap = v),
+                AutoTab("auto.map", "When the map opens: tab", () => ModOptions.TabOnMap, (s, t) => s.TabOnMap = t, ModOptions.Tabs),
             ]),
             ("While the GUI is open", [
                 new Choice("panel.grow", "Widen toward", ["Left", "None", "Right"],
@@ -134,6 +148,9 @@ public static class ModSettingsOptions
     }
 
     private static readonly string[] PanelValues = ["last", "expanded", "collapsed"];
+
+    /// <summary>GUI à un moment de la partie (<see cref="SavedSettings.GuiOnCombatStart"/>…), dans l'ordre des choix.</summary>
+    private static readonly string[] AutoGuiValues = ["same", "open", "closed"];
 
     /// <summary>Côté vers lequel le GUI s'élargit (<see cref="SavedSettings.PanelGrow"/>), dans l'ordre des choix.</summary>
     private static readonly string[] GrowValues = ["left", "none", "right"];

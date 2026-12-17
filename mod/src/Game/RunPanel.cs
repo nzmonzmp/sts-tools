@@ -563,13 +563,15 @@ public sealed class RunPanel
     }
 
     /// <summary>
-    /// Change d'onglet tout seul (début ou fin de combat, début du tour, marchand : options du mod) : rien si l'option
-    /// est à « None » ou l'onglet caché ou pas proposé. Après coup, une fois la salle en place. GUI fermé : l'onglet
-    /// sera celui de la prochaine ouverture (sauf onglet imposé à l'ouverture).
+    /// Ouvre ou ferme le GUI et change d'onglet tout seul (début ou fin de combat, début du tour, marchand, carte :
+    /// options du mod). Après coup, une fois la salle en place. GUI fermé : l'onglet sera celui de la prochaine ouverture (sauf
+    /// onglet imposé à l'ouverture).
     /// </summary>
-    internal static void AutoSelectTab(string? title, string when)
+    /// <param name="gui">« open », « closed », sinon le GUI reste comme il est</param>
+    /// <param name="title">onglet choisi ; null, caché ou pas proposé : pas de changement d'onglet</param>
+    internal static void AutoSwitch(string gui, string? title, string when)
     {
-        if (title == null)
+        if (title == null && gui is not ("open" or "closed"))
             return;
         Callable.From(() =>
         {
@@ -577,6 +579,12 @@ public sealed class RunPanel
             {
                 if (_current is not { } panel || !GodotObject.IsInstanceValid(panel._panel))
                     return;
+                // D'abord l'ouverture : elle peut imposer son onglet (ApplyOpenOptions), celui du moment passe après
+                if (gui is "open" or "closed" && panel._panel.Visible != (gui == "open"))
+                {
+                    BugReport.Note($"GUI {gui} ({when})");
+                    panel.SetOpen(gui == "open");
+                }
                 int index = Array.FindIndex(panel._tabs, t => Shown(t) && t.Title == title);
                 if (index < 0 || index == panel._tab)
                     return;
@@ -585,7 +593,7 @@ public sealed class RunPanel
             }
             catch (Exception e)
             {
-                Log.Warn($"[{ModEntry.Id}] cannot switch to the {title} tab: {e.Message}");
+                Log.Warn($"[{ModEntry.Id}] cannot switch the GUI ({gui}, tab {title ?? "none"}, {when}): {e.Message}");
             }
         }).CallDeferred();
     }

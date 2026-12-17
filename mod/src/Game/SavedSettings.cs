@@ -116,6 +116,16 @@ public sealed class SavedSettings
     /// <summary>Onglet choisi tout seul au début de chaque tour du joueur ; null : aucun changement</summary>
     public string? TabOnTurnStart { get; set; }
 
+    /// <summary>GUI aux mêmes moments : « same » (rien ne change, par défaut), « open » ou « closed »</summary>
+    public string GuiOnCombatStart { get; set; } = "same";
+    public string GuiOnTurnStart { get; set; } = "same";
+    public string GuiOnCombatEnd { get; set; } = "same";
+    public string GuiOnMerchant { get; set; } = "same";
+
+    /// <summary>De même à l'ouverture de la carte (Path finder possible)</summary>
+    public string GuiOnMap { get; set; } = "same";
+    public string? TabOnMap { get; set; }
+
     /// <summary>Panneau à l'ouverture du GUI : « last » (comme il a été laissé), « expanded » ou « collapsed »</summary>
     public string OpenPanel { get; set; } = "last";
 

@@ -177,6 +177,9 @@ public static class MapPaths
         tree.ProcessFrame += Update;
     }
 
+    /// <summary>Options « When the map opens » déjà appliquées depuis l'ouverture de la carte.</summary>
+    private static bool _autoSwitched;
+
     private static void Update()
     {
         try
@@ -191,6 +194,14 @@ public static class MapPaths
                 if (!mapOpen)
                     _proceeded = false;
                 RunPanel.TabsChanged();
+            }
+            // Une fois par ouverture : pas quand la carte réapparaît après un écran passé devant elle
+            if (screen == null || !GodotObject.IsInstanceValid(screen) || !screen.IsOpen)
+                _autoSwitched = false;
+            else if (mapOpen && !_autoSwitched)
+            {
+                _autoSwitched = true;
+                AutoTabs.MapOpened();
             }
             if (screen != null && GodotObject.IsInstanceValid(screen))
                 UpdateMapToggle(screen, mapOpen);

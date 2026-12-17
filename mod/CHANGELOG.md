@@ -254,7 +254,8 @@ Onglet Mod des options (aussi depuis le menu principal), sous-onglets Options et
 contrôle). Lignes copiées de celles du jeu, séparées par ses traits ; gardées dans `settings.json`, appliquées tout de
 suite :
 - GUI : ouvert tout seul au lancement ou à la reprise d'une partie ; onglets visibles ; onglet et état à l'ouverture ;
-  onglet choisi tout seul au début d'un combat, à sa fin, chez un marchand (« None » par défaut : rien n'est imposé) ;
+  section « GUI at key moments » : au début d'un combat, au début du tour, à la fin du combat, chez un marchand et à
+  l'ouverture de la carte (Path finder possible), GUI ouvert ou fermé tout seul (« No change » par défaut) et onglet choisi (« None » par défaut : rien n'est imposé) ;
 - GUI : côté vers lequel il s'élargit quand son contenu est plus large (Left par défaut, bord droit fixe ; Right,
   bord gauche fixe ; None, largeur fixe et défilement horizontal) ;
 - GUI ouvert : aperçu des cartes et des potions, têtes de mort, stats des reliques, aperçu des salles ; Path finder

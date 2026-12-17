@@ -35,7 +35,7 @@ public static class FreezeTrace
         (typeof(RunPanel), "Refresh"),
         (typeof(RunPanel), "FitHeight"),
         (typeof(RunPanel), "OnChanged"),
-        (typeof(RunPanel), "AutoSelectTab"),
+        (typeof(RunPanel), "AutoSwitch"),
         (typeof(LethalWarning), "Update"),
         (typeof(MapRoomPreview), "Update"),
         (typeof(MapPaths), "Update"),

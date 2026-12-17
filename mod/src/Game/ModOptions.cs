@@ -39,6 +39,12 @@ public static class ModOptions
     public static string? TabOnCombatEnd => Current.TabOnCombatEnd;
     public static string? TabOnMerchant => Current.TabOnMerchant;
     public static string? TabOnTurnStart => Current.TabOnTurnStart;
+    public static string GuiOnCombatStart => Current.GuiOnCombatStart;
+    public static string GuiOnTurnStart => Current.GuiOnTurnStart;
+    public static string GuiOnCombatEnd => Current.GuiOnCombatEnd;
+    public static string GuiOnMerchant => Current.GuiOnMerchant;
+    public static string GuiOnMap => Current.GuiOnMap;
+    public static string? TabOnMap => Current.TabOnMap;
     public static string OpenPanel => Current.OpenPanel;
     public static string PanelGrow => Current.PanelGrow;
     public static string CrashReports => SavedSettings.Load().CrashReports;
