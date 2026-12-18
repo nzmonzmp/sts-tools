@@ -88,3 +88,10 @@ Discord: https://discord.gg/wEB5NVwZPX
 [*][b]Path finder: draw your own path[/b]. Turn on "Pick rooms" (in the tab, or the new box next to the map's drawing tools), then click rooms on the map, or hold right click and draw: the closest possible path is picked. The rest of the path is completed with your choices. Click a picked room to remove it and the ones after. Clicking rooms doesn't travel while this is on, and the right click is the game's pen again when it is off.
 [*][b]New Fast mode option[/b] (Mod tab, off by default): no more animations that slow down combats. Attacks, effects, intents and enemy turns no longer wait, and card moves the combat waits for are 10 times faster. Health bars, Block and death fades still play. Also for Save and Quit and Continue. Your game speed setting comes back right after.
 [/list]
+
+[h2]Version 0.1.11[/h2]
+[list]
+[*][b]GUI at key moments[/b] (Mod tab, nothing changes by default): open or close the GUI automatically when a combat starts, when your turn starts, when a combat ends, at a merchant and when the map opens, in addition to choosing its tab. Path finder can be chosen for the map.
+[*][b]Path finder[/b]: picked rooms are kept after Save and Quit or a game restart (same run and act).
+[*][b]Compatibility[/b] with the latest beta update (v0.115.0, now required).
+[/list]

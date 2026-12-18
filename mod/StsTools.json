@@ -3,10 +3,10 @@
   "name": "STS Tools",
   "author": "nzmonzmp",
   "description": "Statistics from your run history: win rate per character, cards, relics, Ancient choices and causes of defeat.",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "has_dll": true,
   "has_pck": false,
   "dependencies": [],
   "affects_gameplay": false,
-  "min_game_version": "0.114.0"
+  "min_game_version": "0.115.0"
 }
