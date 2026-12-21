@@ -57,7 +57,7 @@ public static class TestBridge
           saveput <path> <file>     write a save file through the game's save store (local and Steam Cloud) from
                                     an absolute file path: restores a save after a test
           savedel <path>            delete a save file through the game's save store (local and Steam Cloud)
-          fakemp <char> [<char>...] [dread] [a<n>]
+          fakemp <char> [<char>...] [dread] [a<n>] [seed=<seed>]
                                     NEW test run, saves blocked (one player per character, you are the first; the
                                     others never act). Saves come back at the main menu (the test run is gone)
           loadplayer <file>         fake run: deck, relics, potions, HP from a fight exported by sts2-coach
@@ -826,19 +826,22 @@ public static class TestBridge
     {
         if (args.Length < 1)
             throw new ArgumentException("fakemp <character> [<character>...] (one: a solo test run; e.g. IRONCLAD SILENT)");
-        // Options : « dread » (mode Dread) et « a<n> » (ascension n), ex. fakemp IRONCLAD dread a10
+        // Options : « dread » (mode Dread), « a<n> » (ascension n), « seed=<graine> » (graine fixée : partie démo de
+        // sts2-coach rejouée dans le vrai jeu), ex. fakemp IRONCLAD dread a10 seed=BOT63891
         var mode = MegaCrit.Sts2.Core.Runs.GameMode.Standard;
         int ascension = 0;
+        string? seed = null;
         var chars = new List<string>();
         foreach (var a in args)
         {
             if (a.Equals("dread", StringComparison.OrdinalIgnoreCase)) mode = MegaCrit.Sts2.Core.Runs.GameMode.Dread;
+            else if (a.StartsWith("seed=", StringComparison.OrdinalIgnoreCase)) seed = a[5..];
             else if (a.Length > 1 && (a[0] == 'a' || a[0] == 'A') && int.TryParse(a[1..], out var n)) ascension = n;
             else chars.Add(a);
         }
         args = chars.ToArray();
         if (args.Length < 1)
-            throw new ArgumentException("fakemp <character> [<character>...] [dread] [a<n>]");
+            throw new ArgumentException("fakemp <character> [<character>...] [dread] [a<n>] [seed=<seed>]");
         var characters = args.Select(a => MegaCrit.Sts2.Core.Models.ModelDb.AllCharacters
                 .FirstOrDefault(c => c.Id.Entry.Equals(a, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"unknown character {a}: " +
@@ -858,9 +861,18 @@ public static class TestBridge
         var unlocks = MegaCrit.Sts2.Core.Saves.SaveManager.Instance.GenerateUnlockStateFromProgress();
         var players = characters.Select((c, i) =>
             MegaCrit.Sts2.Core.Entities.Players.Player.CreateForNewRun(c, unlocks, (ulong)(i + 1))).ToList();
-        var acts = MegaCrit.Sts2.Core.Models.ActModel.GetDefaultList().Select(a => a.ToMutable()).ToList();
+        // Graine fixée : comme une vraie partie (StartRunLobby.BeginRunLocally), graine mise en forme (CanonicalizeSeed)
+        // et actes tirés depuis elle (act_selection) ; sinon la liste par défaut (Overgrowth, Hive, Glory)
+        if (seed != null)
+            seed = MegaCrit.Sts2.Core.Helpers.SeedHelper.CanonicalizeSeed(seed);
+        var acts = (seed != null
+                ? MegaCrit.Sts2.Core.Models.ActModel.GetRandomList(
+                    new MegaCrit.Sts2.Core.Random.Rng(MegaCrit.Sts2.Core.Helpers.StringHelper.GetDeterministicHashCode(seed), "act_selection"),
+                    unlocks, isMultiplayer: false)
+                : MegaCrit.Sts2.Core.Models.ActModel.GetDefaultList())
+            .Select(a => a.ToMutable()).ToList();
         var state = MegaCrit.Sts2.Core.Runs.RunState.CreateForNewRun(players, acts, [], mode,
-            isCustom: false, ascensionLevel: ascension, MegaCrit.Sts2.Core.Helpers.SeedHelper.GetRandomSeed());
+            isCustom: false, ascensionLevel: ascension, seed ?? MegaCrit.Sts2.Core.Helpers.SeedHelper.GetRandomSeed());
         var run = MegaCrit.Sts2.Core.Runs.RunManager.Instance;
         run.SetUpNewSingleplayer(state, shouldSave: false);
         await MegaCrit.Sts2.Core.Assets.PreloadManager.LoadRunAssets(state.Players.Select(p => p.Character));
