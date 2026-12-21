@@ -116,8 +116,12 @@ public static partial class TestBridge
             }
             case "cartes":
             {
-                // cartes visibles hors de la main avec leur chemin (pour presser)
-                var cards = ScreenCards();
+                // cartes visibles hors de la main avec leur chemin (pour presser) ; pendant une sélection dans la main
+                // (Gambler's Brew, True Grit…), les cartes restées dans la main, dans l'ordre de la pile Hand : presser
+                // l'une d'elles la sélectionne (NPlayerHand.OnHolderPressed), et elle quitte alors la liste
+                var cards = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance is { IsInCardSelection: true }
+                    ? HandHolders().Cast<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NCardHolder>().ToList()
+                    : ScreenCards();
                 return string.Join("\n", cards.Select((h, i) => $"{i}: {h.CardNode!.Model!.Title} ({h.GetPath()})"));
             }
         }
