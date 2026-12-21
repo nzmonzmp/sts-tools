@@ -98,6 +98,16 @@ public static partial class TestBridge
                 potion.EnqueueManualUse(CibleCode(args.ElementAtOrDefault(1)));
                 return $"potion {slot} {potion.Id.Entry} used";
             }
+            case "jeter":
+            {
+                // jeter <emplacement> : comme le bouton « jeter » de la potion (NPotionPopup.OnDiscardButtonPressed)
+                var p = Moi ?? throw new InvalidOperationException("not in a run");
+                int slot = int.Parse(args[0]);
+                var potion = p.PotionSlots.ElementAtOrDefault(slot) ?? throw new ArgumentException($"no potion in slot {slot}");
+                RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(
+                    new MegaCrit.Sts2.Core.GameActions.DiscardPotionGameAction(p, (uint)slot, MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress));
+                return $"potion {slot} {potion.Id.Entry} discarded";
+            }
             case "presser":
             {
                 // presser <chemin du nœud> : ForceClick d'un contrôle cliquable, ou signal Pressed d'une carte de grille
