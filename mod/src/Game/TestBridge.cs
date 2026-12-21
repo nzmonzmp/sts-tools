@@ -19,7 +19,7 @@ namespace StsTools.Game;
 /// touches passent par l'entrée du jeu (Input.ParseInputEvent), comme une vraie souris ou un vrai clavier.
 /// Outil côté Claude : <c>mod/tools/sts_test.py</c>.
 /// </summary>
-public static class TestBridge
+public static partial class TestBridge
 {
     private static bool _started;
     private static bool _busy;
@@ -141,6 +141,8 @@ public static class TestBridge
             return Help;
         string cmd = parts[0].ToLowerInvariant(), rest = parts.Length > 1 ? parts[1].Trim() : "";
         var args = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (ExecuteCode(cmd, args) is { } parCode)
+            return parCode;
         switch (cmd)
         {
             case "help":
@@ -330,7 +332,7 @@ public static class TestBridge
             }
             case "roompreview":
             {
-                var player = CardRunStats.LocalPlayer ?? throw new InvalidOperationException("not in a run");
+                var player = Moi ?? throw new InvalidOperationException("not in a run");
                 var state = (RunState)player.RunState;
                 int col = int.Parse(args[0]), row = int.Parse(args[1]);
                 var point = state.Map.GetAllMapPoints().Append(state.Map.BossMapPoint)
@@ -412,7 +414,7 @@ public static class TestBridge
                 return await LoadPlayer(args);
             case "graph":
             {
-                var state = CardRunStats.LocalPlayer?.RunState ?? throw new InvalidOperationException("not in a run");
+                var state = Moi?.RunState ?? throw new InvalidOperationException("not in a run");
                 var map = state.Map;
                 var points = map.GetAllMapPoints().Append(map.StartingMapPoint).Append(map.BossMapPoint)
                     .Concat(map.SecondBossMapPoint is { } second ? [second] : []).Distinct();
@@ -763,7 +765,7 @@ public static class TestBridge
     private static async Task<string> LoadPlayer(string[] args)
     {
         if (!_fakeRun) throw new InvalidOperationException("fake run only (fakemp)");
-        var player = CardRunStats.LocalPlayer ?? throw new InvalidOperationException("not in a run");
+        var player = Moi ?? throw new InvalidOperationException("not in a run");
         var state = MegaCrit.Sts2.Core.Runs.RunManager.Instance.DebugOnlyGetState();
         var doc = JsonDocument.Parse(System.IO.File.ReadAllText(args[0])).RootElement;
         var p = doc.GetProperty("save").GetProperty("players")[0];
@@ -953,7 +955,7 @@ public static class TestBridge
     private static List<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder> HandHolders()
     {
         var hand = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance;
-        if (hand == null || CardRunStats.LocalPlayer?.PlayerCombatState is not { } combat)
+        if (hand == null || Moi?.PlayerCombatState is not { } combat)
             return [];
         return combat.Hand.Cards.Select(c => hand.GetCardHolder(c))
             .OfType<MegaCrit.Sts2.Core.Nodes.Cards.Holders.NHandCardHolder>()
@@ -988,7 +990,7 @@ public static class TestBridge
     private static Dictionary<string, string> Snapshot()
     {
         var result = new Dictionary<string, string>();
-        var player = CardRunStats.LocalPlayer;
+        var player = Moi;
         if (player?.Creature.CombatState is not { } combat)
             return result;
         foreach (var c in combat.Creatures)
@@ -1002,7 +1004,7 @@ public static class TestBridge
 
     private static string CombatText()
     {
-        var player = CardRunStats.LocalPlayer ?? throw new InvalidOperationException("not in a run");
+        var player = Moi ?? throw new InvalidOperationException("not in a run");
         if (player.PlayerCombatState is not { } combat || !MegaCrit.Sts2.Core.Combat.CombatManager.Instance.IsInProgress)
             return "not in combat";
         var me = player.Creature;
@@ -1054,7 +1056,7 @@ public static class TestBridge
 
     private static string Summary()
     {
-        var state = CardRunStats.LocalPlayer?.RunState;
+        var state = Moi?.RunState;
         var map = NMapScreen.Instance;
         return state == null
             ? "not in a run"
@@ -1065,8 +1067,8 @@ public static class TestBridge
 
     private static object State()
     {
-        var state = CardRunStats.LocalPlayer?.RunState;
-        var player = CardRunStats.LocalPlayer;
+        var state = Moi?.RunState;
+        var player = Moi;
         return new
         {
             summary = Summary(),

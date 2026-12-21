@@ -1,3 +1,4 @@
+using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
@@ -29,6 +30,16 @@ public static class ModEntry
 
     private static bool _latePatched;
 
+#if TESTBRIDGE
+    /// <summary>
+    /// Build de test, fichier test/pont-seul présent (parties démo de sts2-coach) : seuls le pont de test et les
+    /// patchs du démarrage (sauvegardes normales) ; aucune fonction du mod ne se mêle de la partie.
+    /// </summary>
+    public static bool PontSeul => File.Exists(ProjectSettings.GlobalizePath("user://StsTools/test/pont-seul"));
+#else
+    public static bool PontSeul => false;
+#endif
+
     /// <summary>
     /// Tous les autres patchs, posés au premier affichage du menu principal : posés au démarrage, ils ralentissaient
     /// l'initialisation du jeu, qui se bloquait alors (écran noir) une fois sur trois ou quatre avant le menu.
@@ -42,6 +53,11 @@ public static class ModEntry
         // Si l'arbre de scène n'existait pas encore à l'initialisation du mod
         TestBridge.Start();
 #endif
+        if (PontSeul)
+        {
+            Log.Warn($"[{Id}] bridge only: mod features off (test/pont-seul)");
+            return;
+        }
         foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModEntry).Assembly))
             if (type.IsDefined(typeof(HarmonyPatch), false) && !type.IsDefined(typeof(EarlyPatchAttribute), false))
                 try

@@ -47,6 +47,8 @@ public static class MainMenuPatch
     public static void Postfix(NMainMenu __instance)
     {
         ModEntry.ApplyLatePatches();
+        if (ModEntry.PontSeul)
+            return;
         // Rapport de gel : quel code du mod tourne (une fois tous les patchs posés)
         if (ModEntry.Harmony is { } harmony)
             FreezeTrace.Install(harmony);
