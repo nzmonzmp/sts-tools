@@ -30,6 +30,17 @@ public static class ModEntry
 
     private static bool _latePatched;
 
+    /// <summary>Patch du pont de test (sauvegardes bloquées pendant une partie de test…) : gardé en mode pont seul.</summary>
+    private static bool IsBridgePatch(Type type)
+    {
+#if TESTBRIDGE
+        for (var t = type.DeclaringType; t != null; t = t.DeclaringType)
+            if (t == typeof(TestBridge))
+                return true;
+#endif
+        return false;
+    }
+
 #if TESTBRIDGE
     /// <summary>
     /// Build de test, fichier test/pont-seul présent (parties démo de sts2-coach) : seuls le pont de test et les
@@ -54,12 +65,10 @@ public static class ModEntry
         TestBridge.Start();
 #endif
         if (PontSeul)
-        {
-            Log.Warn($"[{Id}] bridge only: mod features off (test/pont-seul)");
-            return;
-        }
+            Log.Warn($"[{Id}] bridge only: mod features off (test/pont-seul), test bridge patches kept (saves blocked in test runs)");
         foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModEntry).Assembly))
-            if (type.IsDefined(typeof(HarmonyPatch), false) && !type.IsDefined(typeof(EarlyPatchAttribute), false))
+            if (type.IsDefined(typeof(HarmonyPatch), false) && !type.IsDefined(typeof(EarlyPatchAttribute), false)
+                && (!PontSeul || IsBridgePatch(type)))
                 try
                 {
                     Harmony.CreateClassProcessor(type).Patch();
