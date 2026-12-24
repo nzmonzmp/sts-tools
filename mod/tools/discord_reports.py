@@ -6,7 +6,10 @@ Le jeton du bot est lu dans ~/.config/sts-tools/discord.env (DISCORD_BOT_TOKEN=.
 
     python3 -I mod/tools/discord_reports.py list [crash|bug|all] [-n 20] [--player <id ou nom>]
     python3 -I mod/tools/discord_reports.py get <id du message> <dossier>   # message + pièces jointes (zip extrait)
-    python3 -I mod/tools/discord_reports.py delete <id du message> [...]     # bug réglé : rapports supprimés
+    python3 -I mod/tools/discord_reports.py delete [--yes] <id du message> [...]   # bug réglé : rapports supprimés
+
+`delete` demande confirmation. `--yes` ne la saute que dans un terminal : hors d'un terminal (script, agent),
+la commande refuse, car une suppression de message ne se défait pas.
 
 La suppression passe par le webhook qui a envoyé le message (le bot ne fait que lire) : adresses lues dans
 mod/StsTools.local.props (CrashWebhook, BugWebhook), jamais affichées.
@@ -131,10 +134,23 @@ def webhook(name: str) -> str:
     return match.group(1).strip()
 
 
+def confirm_delete(ids: list[str], yes: bool) -> None:
+    """Garde des effets extérieurs : pas de suppression sans terminal ni confirmation."""
+    if not sys.stdin.isatty():
+        sys.exit("delete refused: not a terminal, so the confirmation cannot be asked (--yes does not skip it here)")
+    if yes:
+        return
+    if input(f"Delete {len(ids)} report message(s) from Discord, irreversibly? [y/N] ").strip().lower() not in ("y", "yes", "o", "oui"):
+        sys.exit("delete cancelled")
+
+
 def cmd_delete(args: list[str]) -> None:
     """Bug réglé : ses rapports sont supprimés (dans un fil, le fil reste)."""
+    yes = "--yes" in args
+    args = [a for a in args if a != "--yes"]
     if not args:
-        sys.exit("delete <message id> [...]")
+        sys.exit("delete [--yes] <message id> [...]")
+    confirm_delete(args, yes)
     for message_id in args:
         name, source, message = find(message_id)
         url = f"{webhook(name)}/messages/{message_id}"
