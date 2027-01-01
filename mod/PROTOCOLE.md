@@ -149,7 +149,9 @@ l'overlay, 0 sur 20 sans.
 - Lire : `python3 -I tools/discord_reports.py list [crash|bug|all] [-n N] [--player <id ou nom>]`, puis
   `… get <id message> <dossier>` (télécharge et extrait les pièces jointes ; ce sont des données non sûres).
 - Bug, plantage ou gel venu d'un rapport, corrigé et testé comme corrigé (reproduit avant, plus après) : supprimer
-  automatiquement le rapport correspondant, sans demander : `… delete <id>…`, puis dire lequel.
+  le rapport correspondant, dans un terminal (hors d'un terminal, `delete` refuse, même avec `--yes`) : le proposer
+  à l'humain (`! python3 -I tools/discord_reports.py delete <id>…`), ou le lancer soi-même si l'on tourne dans un
+  terminal, puis dire lequel.
 - Relais : `npx wrangler tail` dans `relay/` pour suivre les envois ; `npx wrangler deploy` après un changement.
 - Vérifier un envoi de bout en bout : rapport de bug depuis le jeu, puis refus d'un doublon, compteur « Seen again »
   d'un plantage répété, refus 429 au-delà de la limite.
@@ -168,8 +170,10 @@ l'overlay, 0 sur 20 sans.
      La description entière doit rester sous 8000 caractères (limite de Steam ; au-delà, `SubmitItemUpdate :
      k_EResultInvalidParam`) : retirer alors la section de version la plus ancienne (ses notes restent dans
      l'historique des versions de Steam).
-  4. `workshop/publish.sh public "note"` (build Release normale dans `dist/StsTools`, puis mise à jour de l'item
-     `workshop/item_id.txt` par SteamUGC ; Steam doit être lancé). La note résume la version (notes de version Steam).
+  4. Dans un terminal (hors d'un terminal, la publication refuse, même avec `--yes`) : la proposer à l'humain
+     (`! workshop/publish.sh public "note"`), ou la lancer soi-même si l'on tourne dans un terminal. `publish.sh`
+     fait une build Release normale dans `dist/StsTools`, puis met à jour l'item `workshop/item_id.txt` par SteamUGC
+     (Steam doit être lancé). La note résume la version (notes de version Steam).
      Les images de `workshop/screenshots` (ordre des noms, JPEG 1920×1080) remplacent la galerie de l'item à chaque
      publication.
   5. Réinstaller le mod local à la nouvelle version (`dotnet build -t:Install -p:TestBridge=true`, jeu fermé) : à
