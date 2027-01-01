@@ -20,16 +20,15 @@ du jeu STS Tools (C#). Dépôt public : ni donnée de joueur, ni secret, ni adre
 - Avant de lire ou supprimer des rapports : lire l'en-tête de `mod/tools/discord_reports.py`.
 - Avant de publier le mod : lire l'en-tête de `mod/workshop/publish.sh` ; texte et images de la page dans
   `mod/workshop/description.txt` et `mod/workshop/screenshots/`.
-- Avant de toucher aux tests : lire `tests/test_effets_exterieurs.py` ; les lancer par
-  `python3 -m unittest discover tests`.
 - `compendium.py` (racine) est un petit script d'essai de décompte des victoires, hors de l'outil installé.
 
 ## Ce qui ne se défait pas
 
 - Les commandes d'analyse ne modifient jamais les sauvegardes du jeu : elles les lisent seulement.
-- Une commande qui agit hors de la machine (suppression de messages Discord par
-  `mod/tools/discord_reports.py delete`, publication par `mod/workshop/publish.sh`) demande confirmation
-  et refuse de la sauter (`--yes`) hors d'un terminal ; ne pas contourner cette garde.
+- `mod/tools/discord_reports.py delete` (supprime des messages Discord) et `mod/workshop/publish.sh`
+  (publie sur le Workshop) agissent hors de la machine et ne se défont pas : ne les lancer que là où
+  `mod/PROTOCOLE.md` le prévoit. Règle en texte, et non garde, parce que ce protocole les fait lancer
+  sans confirmation.
 - Ce qui est propre à une machine ou secret reste hors du dépôt : `mod/StsTools.local.props` (chemin du
   jeu, adresses du relais et des webhooks, exclu par `mod/.gitignore`), jeton du bot Discord hors dépôt
   (voir l'en-tête de `discord_reports.py`), secrets du relais passés à `wrangler secret put`.
