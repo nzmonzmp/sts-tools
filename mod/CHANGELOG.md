@@ -328,6 +328,14 @@ Path finder, écran Stats, aperçu de potion, options), envoyées par `publish.s
 
 ### Corrigé
 
+- 2027-01-01 : un aperçu pouvait poser pour de vrai les pouvoirs de la carte visée (jusqu'à la 0.1.11 comprise), puis la
+  carte les posait encore : Accelerant ou énergie du tour suivant en double, poison sans icône (l'affichage est bloqué
+  pendant une simulation). Les commandes du jeu n'étaient interceptées qu'au premier aperçu ; si beaucoup de cartes
+  avaient déjà été jouées (GUI fermé), .NET avait recopié `PowerCmd.Apply` dans la méthode générique qui l'appelle, et
+  cette copie échappait au patch. Interception posée maintenant au menu principal. Sécurité en plus : si un calcul
+  (aperçu, ou fin de tour, qui n'était pas contrôlée) change la partie, tous les aperçus s'arrêtent jusqu'au prochain
+  lancement du jeu et un avis le dit au joueur (`PreviewStopped`). Reproduit dans le jeu puis corrigé : voir
+  PROTOCOLE.md, « Aperçu qui change la partie ».
 - 2026-11-22 : orbes dans l'aperçu. Évoquer une orbe ne faisait rien (dégâts de Lightning ou de Dark absents) ;
   maintenant évocation (première ou dernière), passif déclenché par une carte, orbe placée qui évoque la première quand
   les places sont prises. Pendant la simulation, la vraie file d'orbes contient les orbes simulées (remise ensuite) :

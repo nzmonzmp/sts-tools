@@ -50,6 +50,8 @@ public static class MainMenuPatch
         // Rapport de gel : quel code du mod tourne (une fois tous les patchs posés)
         if (ModEntry.Harmony is { } harmony)
             FreezeTrace.Install(harmony);
+        // Commandes du jeu interceptées par les aperçus : avant tout combat (voir PlaySimulation.Prepare)
+        PlaySimulation.Prepare();
         // Options du menu principal prêtes avant les patchs : onglet Mod ajouté maintenant
         ModSettingsTab.AddToExisting(__instance.GetTree().Root);
         ModGuide.ShowOnFirstLaunch();

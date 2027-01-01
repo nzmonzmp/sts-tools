@@ -122,6 +122,19 @@ md5sum -c --quiet avant.md5 && echo "sauvegardes inchangées"
 Pour un test des options, comparer aussi `prefs.save` et `settings.save` (compris dans la liste ci-dessus) et
 `StsTools/settings.json`.
 
+### Aperçu qui change la partie
+
+À refaire si l'interception des commandes (`PlaySimulation.Prepare`, `PatchCommands`) change. Le fichier vide
+`user://StsTools/test/apercu-tardif` remet l'ancien comportement (commandes interceptées au premier aperçu) ; le
+supprimer et relancer le jeu pour tester la correction.
+
+1. Couper ce qui ouvre le GUI tout seul (`OpenOnRunStart` ; `GuiOnCombatStart`, `GuiOnTurnStart` et `GuiOnMap` à
+   `same` dans `StsTools/settings.json`, à remettre ensuite) : GUI ouvert, l'interception se pose au premier combat et le
+   bug n'apparaît pas.
+2. `fakemp SILENT`, `console fight FUZZY_WURM_CRAWLER_WEAK`, puis une centaine de cartes à pouvoir jouées GUI fermé.
+3. Ouvrir le GUI, viser Toric Toughness sans la jouer (`aim`) et lire `combat` : aucun pouvoir ne doit apparaître. Avec
+   `apercu-tardif`, le pouvoir apparaît, le log dit « changed the game state » et l'avis s'affiche.
+
 ## Multijoueur en réseau réel
 
 `tools/sts_mp.sh start <dossier>` lance deux instances hors Steam (`--force-steam off`, `--fastmp host_standard` /

@@ -301,7 +301,8 @@ public sealed class PlaySimulation
             return WithChoices(act, player, target, choice, combat, rngs, baseline);
         });
         // Pendant un écran de choix, les cartes choisies changent l'aperçu : pas gardé
-        return choice == null ? Cached(card, target, player.Creature, combat, Compute) : Compute();
+        var outcome = choice == null ? Cached(card, target, player.Creature, combat, Compute) : Compute();
+        return Stopped ? null : outcome;
     }
 
     /// <summary>Effet de <paramref name="potion"/> utilisée en combat sur <paramref name="target"/> ; null si impossible.</summary>
@@ -315,12 +316,13 @@ public sealed class PlaySimulation
         if (target == null && potion.IsValidTarget(player.Creature))
             target = player.Creature;
         var act = new Act(potion.Id.Entry, sim => sim.UsePotion(potion, target), null);
-        return Cached(potion, target, player.Creature, combat, () => Traced(act, target, () =>
+        var outcome = Cached(potion, target, player.Creature, combat, () => Traced(act, target, () =>
         {
             var rngs = RngState.Capture(combat);
             var baseline = BaselineOf(combat, player.Creature, rngs);
             return WithChoices(act, player, target, null, combat, rngs, baseline);
         }));
+        return Stopped ? null : outcome;
     }
 
     /// <summary>Aperçu suivi par le rapport de bug : trace pas à pas, durée, étapes, résultat partiel.</summary>
@@ -475,6 +477,8 @@ public sealed class PlaySimulation
         {
             var rngs = RngState.Capture(combat);
             var baseline = BaselineOf(combat, player.Creature, rngs);
+            if (Stopped)
+                return null;
             return new TurnEndDetail(baseline.Taken, player.Creature.CurrentHp, baseline.Dies, baseline.ExtraTurn,
                 baseline.DeadEnemies ?? [], baseline.LateDeadEnemies ?? [], baseline.PetTaken, baseline.PetDies,
                 baseline.Incoming, baseline.End, baseline.Allies ?? new Dictionary<Creature, int>(), baseline.Random);
@@ -585,6 +589,10 @@ public sealed class PlaySimulation
     private static Baseline BaselineOnce(ICombatState combat, Creature me, RngState rngs, int draw, out bool random)
     {
         random = false;
+        // Aperçus arrêtés pendant ce calcul (un tirage précédent a changé la partie) : plus rien n'est simulé
+        if (Stopped)
+            return new Baseline(0, [], new Outcome(), Allies: []);
+        var fingerprint = Fingerprint(combat);
         // PV réels avant la simulation (pendant, la créature porte les PV simulés)
         int hp = me.CurrentHp;
         var sim = new PlaySimulation(combat, null);
@@ -610,6 +618,7 @@ public sealed class PlaySimulation
             Exit();
             random = rngs.Changed();
             rngs.Restore();
+            StopIfChanged("the turn end prediction", fingerprint, combat);
         }
     }
 
@@ -781,6 +790,9 @@ public sealed class PlaySimulation
     private static Outcome RunOnce(Act act, Player player, Creature? target, Choice? choice, ICombatState combat,
         RngState rngs, int draw, Baseline baseline, out bool random)
     {
+        random = false;
+        if (Stopped)
+            return new Outcome();
         var sim = new PlaySimulation(combat, target) { _choice = choice, _muted = choice is { Resume: true }, _name = act.Name };
         Trace($"run {draw}{(choice != null ? $" choice {string.Join("+", choice.Cards.Select(c => c.Id.Entry))}" : "")}");
         var fingerprint = Fingerprint(combat);
@@ -850,10 +862,7 @@ public sealed class PlaySimulation
             random = rngs.Changed();
             rngs.Restore();
         }
-        var state = Fingerprint(combat);
-        if (!state.SequenceEqual(fingerprint))
-            Log.Warn($"[{ModEntry.Id}] the preview of {act.Name} changed the game state: "
-                + string.Join(", ", fingerprint.Except(state).Take(6)) + " -> " + string.Join(", ", state.Except(fingerprint).Take(6)));
+        StopIfChanged($"the preview of {act.Name}", fingerprint, combat);
         return sim._outcome;
     }
 
@@ -2754,9 +2763,46 @@ public sealed class PlaySimulation
     private static bool? _patched;
 
     /// <summary>
-    /// Pose les patchs des commandes au premier aperçu, en combat : les poser au démarrage, pendant que le jeu
-    /// charge sur d'autres fils, le bloquait parfois avant le menu principal.
+    /// Pose les patchs des commandes au premier affichage du menu principal, donc avant tout combat. Pas au démarrage :
+    /// pendant que le jeu charge sur d'autres fils, ça le bloquait parfois avant le menu. Pas non plus au premier aperçu
+    /// (jusqu'à la 0.1.11) : après assez de cartes jouées, .NET a recompilé PowerCmd.Apply&lt;T&gt; en y recopiant la
+    /// commande qu'elle appelle ; patchée ensuite, cette copie ne voyait pas le patch, et chaque aperçu posait pour de
+    /// vrai les pouvoirs de la carte (sans leur icône).
     /// </summary>
+    public static void Prepare()
+    {
+#if TESTBRIDGE
+        // Fichier test/apercu-tardif : pose au premier aperçu, comme avant, pour reproduire la fuite et tester l'arrêt
+        if (File.Exists(Godot.ProjectSettings.GlobalizePath("user://StsTools/test/apercu-tardif")))
+        {
+            Log.Warn($"[{ModEntry.Id}] card preview: commands intercepted late (test/apercu-tardif)");
+            return;
+        }
+#endif
+        EnsurePatched();
+    }
+
+    /// <summary>
+    /// Un calcul a changé la vraie partie : plus aucun aperçu ni prévision jusqu'à la fermeture du jeu, et le joueur est
+    /// prévenu. Ne devrait jamais arriver ; mieux vaut pas d'aperçu qu'un aperçu qui joue à sa place.
+    /// </summary>
+    private static void StopIfChanged(string what, List<string> before, ICombatState combat)
+    {
+        var after = Fingerprint(combat);
+        if (after.SequenceEqual(before))
+            return;
+        Log.Warn($"[{ModEntry.Id}] {what} changed the game state: "
+            + string.Join(", ", before.Except(after).Take(6)) + " -> " + string.Join(", ", after.Except(before).Take(6)));
+        if (_patched == false)
+            return;
+        _patched = false;
+        Log.Warn($"[{ModEntry.Id}] card preview stopped until the game is restarted");
+        PreviewStopped.Show();
+    }
+
+    /// <summary>Aperçus arrêtés (<see cref="StopIfChanged"/>) ou jamais possibles.</summary>
+    private static bool Stopped => _patched == false;
+
     private static bool EnsurePatched()
     {
         if (_patched is { } done)
@@ -2777,6 +2823,7 @@ public sealed class PlaySimulation
     private static void PatchCommands(Harmony harmony)
     {
         int count = 0;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         foreach (var type in typeof(CreatureCmd).Assembly.GetTypes())
         {
             if (type.Namespace != typeof(CreatureCmd).Namespace || !type.IsAbstract || !type.IsSealed)
@@ -2799,7 +2846,7 @@ public sealed class PlaySimulation
                 }
             }
         }
-        Log.Info($"[{ModEntry.Id}] card preview: {count} game commands intercepted");
+        Log.Info($"[{ModEntry.Id}] card preview: {count} game commands intercepted in {watch.ElapsedMilliseconds} ms");
     }
 
     private static bool Relays(MethodInfo method)
